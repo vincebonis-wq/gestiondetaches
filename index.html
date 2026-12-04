@@ -5022,9 +5022,9 @@ function makeWorker(o = {}) {
     else if (P === 'kneel') { lt = [1.45, -.05]; lk = [1.6, 1.62]; hy = .55; as = [-.9 + Math.sin(t * 4) * .15, -.75 + Math.sin(t * 5) * .3]; ae = [-.6, -.7]; lean = .35 }
     else if (mv > .02) {
       const s = Math.sin(ph), c = Math.cos(ph), A = amp * mv, br = Math.sin(t * 1.6 + w.seed);
-      lt = [s * .5 * A, -s * .5 * A]; lk = [(Math.max(0, -c) * .8 + .05) * A, (Math.max(0, c) * .8 + .05) * A];
-      as = w.carry ? [-1.05, -1.05] : [s * .45 * A + br * .03 * (1 - mv), -s * .45 * A - br * .03 * (1 - mv)]; ae = w.carry ? [-.75, -.75] : [-.18 - (.17 + Math.max(0, s) * .2) * A, -.18 - (.17 + Math.max(0, -s) * .2) * A];
-      hy = .95 - .02 * A + Math.abs(c) * .06 * A; tw = s * .16 * A; lean = .03 + .05 * A + Math.min(.12, w._sp * .03); hb = Math.abs(s) * .04 * A;
+      lt = [s * .42 * A, -s * .42 * A]; lk = [(Math.max(0, c) * .95 + .1) * A, (Math.max(0, -c) * .95 + .1) * A];
+      as = w.carry ? [-1.05, -1.05] : [-s * .32 * A + br * .03 * (1 - mv), s * .32 * A - br * .03 * (1 - mv)]; ae = w.carry ? [-.75, -.75] : [-.22 - Math.max(0, s) * .18 * A, -.22 - Math.max(0, -s) * .18 * A];
+      hy = .95 - .015 * A + Math.abs(s) * .025 * A; tw = s * .08 * A; lean = .02 + .02 * A; hb = 0;
     } else { const br = Math.sin(t * 1.6 + w.seed); as = w.carry ? [-1.05, -1.05] : [br * .03, -br * .03]; ae = w.carry ? [-.75, -.75] : [-.18, -.18]; hy = .95 + br * .004 }
     if (P === 'hammer') { as[1] = -2.2 + Math.max(0, Math.sin(t * 11)) * 1.6; ae[1] = -.4; lean = .2 }
     if (P === 'reach') { as = [-1.35 + Math.sin(t * 6 + 1) * .2, -1.45 + Math.sin(t * 6) * .2]; ae = [-.35, -.35]; lean = .1 }
@@ -5045,7 +5045,7 @@ function makeWorker(o = {}) {
     for (let i = 0; i < 2; i++) { B.lt[i] = lerp(B.lt[i], lt[i], kb); B.lk[i] = lerp(B.lk[i], lk[i], kb); B.as[i] = lerp(B.as[i], as[i], kb); B.ae[i] = lerp(B.ae[i], ae[i], kb) }
     B.hy = lerp(B.hy, hy, kb); B.lean = lerp(B.lean, lean, kb); B.tw = lerp(B.tw, tw, kb); lt = B.lt; lk = B.lk; as = B.as; ae = B.ae; hy = B.hy; lean = B.lean; tw = B.tw;
     // on se penche dans les virages, les hanches balancent au rythme des pas
-    const turn = Math.max(-1, Math.min(1, d * 3)) * mv, sway = mv > .02 && !P ? Math.sin(ph) * .05 * amp * mv : 0;
+    const turn = 0, sway = mv > .02 && !P ? Math.sin(ph) * .025 * amp * mv : 0;
     w.legs.forEach((L, i) => { L.th.rotation.x = -lt[i]; L.kn.rotation.x = lk[i] }); w.arms.forEach((A, i) => { A.sh.rotation.x = as[i]; A.el.rotation.x = ae[i] });
     w.hips.position.y = hy; w.hips.rotation.x = P === 'lie' ? 1.4 : 0; w.hips.rotation.z = sway; w.torso.rotation.set(lean, tw, -sway * .6 - turn * .08); g.rotation.z = 0; w.head.rotation.set(-lean * .6 + hb, -tw * .6 + Math.sin(t * .4 + w.seed) * .15 * (1 - mv), 0);
   };
