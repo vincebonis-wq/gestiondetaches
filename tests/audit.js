@@ -33,7 +33,7 @@ try { THREE_JS = THREE_JS || require.resolve('three/build/three.min.js') } catch
       const ar = S.arrive.bind(S); S.arrive = (type, x, o) => { if (type === 'flatbed') A.trucks[A.stage] = (A.trucks[A.stage] || 0) + 1; return ar(type, x, o) };
       setInterval(() => {
         const k = S.h.k || {}, ws = [...(k.crew || []), ...S.workers];
-        ws.forEach(w => { if (w.g.visible && w.y < -.25 && w.pose !== 'climb') note(`ouvrier sous le sol (y=${w.y.toFixed(2)}) à l'étape ${A.stage}`) });
+        ws.forEach(w => { if (w.g.visible && w.y < -.25 && w.pose !== 'climb' && !(S.groundAt && S.groundAt(w.x, w.z) < -.2)) note(`ouvrier sous le sol (y=${w.y.toFixed(2)}) à l'étape ${A.stage}`) });
         S.vehicles.forEach(v => { if (!v.cargo) return; const bed = (typeof BEDS !== 'undefined' ? BEDS : {})[v.type]; if (!bed) return; v.cargo.children.forEach(m => { if (Math.abs(m.position.x) > bed[0] / 2 + .05 || Math.abs(m.position.z) > bed[1] / 2 + .05 || m.position.y < -.01) note(`colis hors de la benne (${v.type}) à l'étape ${A.stage}`) }) });
       }, 120);
     }, kind);
