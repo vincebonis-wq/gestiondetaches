@@ -32,13 +32,15 @@ L'utilisateur attend un niveau très élevé. Chaque construction doit être **c
 - Commits en français, publication de l'artifact après vérification que la version en ligne n'a pas été modifiée ailleurs.
 - Réponses à l'utilisateur : en français, courtes.
 
-## Feuille de route (validée par l'utilisateur, à faire)
-1. **Petite grue mobile** : arrive par la route comme un camion, se cale (stabilisateurs), lève les pièces lourdes
-   (dôme, toit, écran géant, sphère…) du plateau jusqu'à leur place ; utilisée par `crewStage` quand `sp.crane` est défini.
-2. **Habitants** des constructions finies : spectateurs qui entrent au cinéma, disciples au sanctuaire, lecteurs au trophée,
-   promeneurs autour de la villa… (va-et-vient réaliste, jamais à travers les murs).
-3. **Modèles de constructions faciles à personnaliser** : un gabarit déclaratif (`makeKind({ label, sign, palette,
-   footprint, parts: [{ stage, n, mesh, truck, scaf }] })`) qui génère build/sync/spécifications d'étapes à partir d'une
-   liste de pièces, pour créer vite de nouvelles constructions (temple, phare, observatoire, studio, librairie, jardin
-   suspendu, salle de concert, école…) en ne décrivant que leurs pièces.
-4. Démarche : garder une marche naturelle (genou plié en phase d'oscillation, bras opposés, pas de penché dans les virages).
+## Créer une nouvelle construction (gabarit)
+`defineKind(id, { label, the, sign, signBg, intro, visitors, parts: [...], tick, sync })` : chaque pièce
+`{ stage, name, desc, n, make: ctx => [objets], mode: 'grow'|'pop'|'rise'|'stake', truck: { type, x, load }, crane, scaf, spots, at, pose, fx }`.
+`n` = nombre de blocs (= une pièce visible chacun), `crane: true` = la grue mobile lève les pièces, `make` reçoit
+`ctx.M` (matériaux), `ctx.add(obj, live)`, `ctx.grp(x, y, z)`. Le moteur génère les étapes, les livraisons, les
+échafaudages, la grue, les visiteurs et l'inauguration. Exemples : `lighthouse` (phare), `observatory` (observatoire).
+
+## Feuille de route
+- Fait : grue mobile (`sp.crane`), visiteurs des constructions finies (`VISITORS`, `visitors`), gabarit `defineKind`,
+  phare et observatoire, démarche naturelle.
+- Idées suivantes : plans lumineux au sol pour la prochaine pièce, cycle jour/nuit réel, sons discrets, bilan de la semaine,
+  autres modèles (librairie, studio, salle de concert, école, jardin suspendu).

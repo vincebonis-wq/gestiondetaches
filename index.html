@@ -2646,13 +2646,13 @@ class Site3D {
     this.setCrane(!DU && s >= 6 && s < 10 ? 1 : 0); this.crane.phi = .9; this.crane.r = 18; this.crane.L = 8; this.crane.ox = this.crane.oz = this.crane.vx = this.crane.vz = 0; this.crane.slot.clear?.(); while (this.crane.slot.children.length) this.crane.slot.remove(this.crane.slot.children[0]);
     this.setScaf('gf', !DU && s >= 6 && s < 12 ? 1 : 0); this.setScaf('up', !DU && s >= 8 && s < 12 && !KINDS[this.kind].low ? 1 : 0);
     for (const v of this.vehicles) { this.scene.remove(v.g); if (v.pipe) this.scene.remove(v.pipe) } for (const w of this.workers) this.scene.remove(w.g);
-    const kk = this.h.k; if (kk && kk.scafs) { kk.scafs.gs.forEach(g => this.scene.remove(g)); kk.scafs = null } if (kk && kk.crew) kk.crew.forEach(w => { if (w.y > .1 && !kk.busy) w.y = 0 });
+    const kk = this.h.k; if (kk && kk.scafs) { kk.scafs.gs.forEach(g => this.scene.remove(g)); kk.scafs = null } if (kk && kk.mcrane) { this.scene.remove(kk.mcrane.g); kk.mcrane = null } if (kk && kk.crew) kk.crew.forEach(w => { if (w.y > .1 && !kk.busy) w.y = 0 });
     this.vehicles = []; this.workers = []; this.clods = []; this.fxN.list = []; this.fxA.list = [];
     const pile = !DU && s >= 13 && s < 18 ? 1 : 0; this.h.pile.scale.set(Math.max(.001, 2.6 * pile), Math.max(.001, 1.3 * pile), Math.max(.001, 2 * pile));
     this.syncItems(true);
     this.focus(0, 2.6, 3, 52, .7);
     const k = s + 1; if (k <= SITE_N && f > 0 && this.jobs[k].park) this.jobs[k].park(this);
-    if (DU) this.clearResidents(); else if (s >= SITE_N) { this.addVehicle('sport', -9, 13.2, Math.PI / 2, { color: KINDS[this.kind]?.car || this.style.car }); this.spawnResidents() } else this.clearResidents();
+    if (DU) { if (s >= SITE_N) this.spawnVisitors(); else this.clearResidents() } else if (s >= SITE_N) { this.addVehicle('sport', -9, 13.2, Math.PI / 2, { color: KINDS[this.kind]?.car || this.style.car }); this.spawnResidents() } else this.clearResidents();
   }
 }
 /* ----- Types de constructions : même chantier, autre architecture, autre vie une fois livrée ----- */
@@ -2861,6 +2861,7 @@ Object.assign(Site3D.prototype, {
     if (K === 'cinema') { this.buildCinema(); h.k.show = show; return }
     if (K === 'sanctuary') { this.buildSanctuary(); h.k.show = show; return }
     if (K === 'trophyF' || K === 'trophyB') { this.buildTrophy(); h.k.show = show; return }
+    if (TPL[K]) { this.buildTemplate(); h.k.show = show; return }
     if (K === 'empire') {
       // façade blanche à liserés dorés, toit noir, baies teintées, mosaïque or
       const gold = STD(0xf2c443, { m: .25, r: .35, e: 0x5a3a00, ei: .25 }), red = STD(0xd3182a, { r: .35, e: 0x8a0a16, ei: .3 });
@@ -2973,6 +2974,7 @@ Object.assign(Site3D.prototype, {
     if (this.kind === 'cinema') return this.cinemaSync();
     if (this.kind === 'sanctuary') return this.sanctuarySync();
     if (this.kind === 'trophyF' || this.kind === 'trophyB') return this.trophySync();
+    if (TPL[this.kind]) return this.templateSync();
     if (this.kind === 'empire') { k.base.visible = this.prog(10) >= 1; const p = this.prog(19), e = EZ.out(clamp01(p * 1.4)); k.heart.visible = p > 0; k.heart.scale.setScalar(Math.max(.01, e) * 1.3); k.flames.forEach(f => f.visible = p >= .55); k.chart.visible = this.prog(18) > 0; k.chart.scale.set(1, Math.max(.01, this.prog(18)), 1);
       k.plate.visible = this.prog(11) >= 1; k.ticker.visible = p > 0; k.pad.visible = this.prog(18) >= .3; k.rope.visible = this.prog(19) >= .5; k.float.visible = this.items[15][0].p >= .95;
       const L = this.items[20][0].p; k.heli.visible = L > 0; k.heli.position.y = (1 - EZ.out(clamp01(L * 1.2))) * 14; k.heli.userData.spin = L > 0 && L < 1 ? 1 : .15 }
@@ -2994,6 +2996,7 @@ Object.assign(Site3D.prototype, {
     if (this.kind === 'cinema') return this.tickCinema(dt);
     if (this.kind === 'sanctuary') return this.tickSanctuary(dt);
     if (this.kind === 'trophyF' || this.kind === 'trophyB') return this.tickTrophy(dt);
+    if (TPL[this.kind]) return this.tickTemplate(dt);
     const k = this.h.k; if (k && k.rotor && k.wind.visible) k.rotor.rotation.z += dt * 2.2;
     // les flammes dansent, le cœur bat doucement
     if (k && k.flames && k.heart.visible) { k.ft += dt; const t = k.ft; k.flames.forEach(f => { const ph = f.userData.ph; f.scale.set(1 + Math.sin(t * 7 + ph) * .08, 1 + Math.sin(t * 9.3 + ph) * .16 + Math.sin(t * 3.1 + ph) * .06, 1); f.rotation.y = Math.sin(t * 2 + ph) * .25 }); if (this.prog(19) >= 1) k.heart.scale.setScalar(1.3 * (1 + Math.max(0, Math.sin(t * 2.4)) ** 6 * .07)) }
@@ -3409,7 +3412,20 @@ async function crewStage(S, todo, sp, go) {
   const work = (w, s) => { w.pose = Array.isArray(s) ? s[2] : s.pose; if (w.pose === 'dig') w.dp = 0 };
   let cur = 0;
   const setE = e => { if (e > cur) { cur = e; cairnSet(todo, p0, e) } };
-  if (C > 0) {
+  if (k.mcrane && !sp.crane) craneLeave(S, k);
+  if (C > 0 && sp.crane && truck) {
+    // ── les pièces lourdes : la grue mobile les prend sur le plateau et les dépose à leur place ; l'équipe guide et fixe
+    const crane = k.mcrane || await craneArrive(S, k, truck.x - 13);
+    const posts = ws.map(([w, s], i) => S.wait(i * 300).then(async () => { await toPost(w, s); w.pose = 'reach' }));
+    let dep = 0;
+    for (let i = 0; i < C; i++) {
+      const tgt = [at[0] + rnd(-.8, .8), at[1], at[2] + rnd(-.6, .6)];
+      if (!await craneLift(S, crane, truck, T.load, tgt)) break;
+      const e0 = dep / C; dep++; depositFx(S, tgt, sp.fx); ws.forEach(([w]) => { if (w.pose === 'reach') w.pose = 'hammer' });
+      await S.anim(900, e => setE(lerp(e0, dep / C, e)), EZ.out); ws.forEach(([w]) => { if (w.pose === 'hammer') w.pose = 'reach' });
+    }
+    await Promise.all(posts); if (dep < C) await S.anim(900, e => setE(lerp(dep / C, 1, e)), EZ.out);
+  } else if (C > 0) {
     // ── chaque bloc a un sens : on le prend au camion, on l'apporte, on le pose, et la pièce correspondante avance aussitôt
     const ready = Promise.all([
       ...placers.map(([w, s]) => toPost(w, s).then(() => { w.pose = 'reach' })),
@@ -3458,6 +3474,7 @@ async function crewStage(S, todo, sp, go) {
   if (stK > 0 && S.prog(stK) >= 1 - 1e-9) {
     await Promise.all(ws.filter(([w, s]) => !Array.isArray(s) && scs[s.sc] && w.y > scs[s.sc].userData.base + .2).map(([w, s]) => scafDown(S, w, scs[s.sc])));
     await Promise.all(scs.map(g => scafRemove(S, g))); if (k.scafs && k.scafs.gs === scs) k.scafs = null;
+    if (k.mcrane) craneLeave(S, k);
   }
   if (special && stK > 0 && S.prog(stK) >= 1 - 1e-9) special.then(v => sendAway(S, k, v));
   k.laneZ = null; k.busy = false;
@@ -4042,6 +4059,177 @@ const TROPHY_JOBS = {};
   } };
 });
 
+/* ----- La petite grue mobile : elle arrive par la route, se cale sur ses stabilisateurs et lève les pièces lourdes du plateau jusqu'à leur place ----- */
+function makeMobileCrane() {
+  const g = new T3.Group(), yel = STD(0xf2b632, { r: .45, m: .2 }), dark = STD(0x2b2f33, { r: .6 }), steel = STD(0x9aa0a6, { m: .7, r: .35 }), glass = STD(0x9fc3d6, { r: .1, m: .3 });
+  BX(7.4, .9, 2.4, yel, 0, 1.15, 0, g); BX(1.9, 1.5, 2.3, yel, -3.1, 2.1, 0, g); BX(.05, .8, 1.9, glass, -4.06, 2.3, 0, g);
+  [-2.5, 0, 2.5].forEach(x => [-1.1, 1.1].forEach(z => g.add(AT(CY(.55, .55, .4, dark, 16).rotateX(Math.PI / 2), x, .55, z))));
+  const outs = [-2.8, 2.8].flatMap(x => [-1, 1].map(sd => { const o = new T3.Group(); o.position.set(x, .9, sd * 1.1); g.add(o); BX(1.6, .22, .22, yel, 0, 0, sd * .8, o).rotation.y = Math.PI / 2; const pad = BX(.5, .5, .5, dark, 0, -.5, sd * 1.55, o); o.userData = { sd, pad }; return o }));
+  const turret = new T3.Group(); turret.position.set(1.4, 1.65, 0); g.add(turret); BX(2.6, .9, 2, yel, 0, .45, 0, turret); BX(1.1, .9, .9, glass, -.6, .9, .7, turret);
+  const boom = new T3.Group(); boom.position.set(.6, 1.1, 0); turret.add(boom); const secs = [0, 1, 2].map(i => { const s = BX(1, .5 - i * .1, .5 - i * .1, i ? steel : yel, .5, 0, 0); const h = new T3.Group(); h.add(s); boom.add(h); return h });
+  const tip = new T3.Group(); boom.add(tip); const cable = MS(new T3.CylinderGeometry(.025, .025, 1, 5), dark); g.add(cable);
+  const hook = new T3.Group(); g.add(hook); hook.add(AT(CY(.22, .22, .3, yel, 10), 0, .15, 0)); hook.add(AT(MS(new T3.TorusGeometry(.14, .04, 6, 12, Math.PI * 1.3), steel), 0, -.12, 0));
+  g.traverse(m => { if (m.isMesh) m.castShadow = true });
+  const c = { g, turret, boom, secs, tip, cable, hook, outs, L: 14, out: 0, hx: 0, hy: 6, hz: 0, load: null };
+  // la flèche se règle pour que son bout soit à l'aplomb du crochet (orientation, inclinaison, longueur télescopique)
+  c.pose = () => {
+    const base = new T3.Vector3(g.position.x + 1.4 * Math.cos(g.rotation.y), 2.75, g.position.z - 1.4 * Math.sin(g.rotation.y)), dx = c.hx - base.x, dz = c.hz - base.z, r = Math.max(2, Math.hypot(dx, dz));
+    turret.rotation.y = Math.atan2(-dz, dx) - g.rotation.y; c.L = Math.min(28, Math.max(10, r / .8)); const pitch = Math.acos(Math.min(.97, r / c.L));
+    boom.rotation.z = pitch; c.secs.forEach((h, i) => { h.position.x = i * c.L / 3 * .97; h.scale.x = c.L / 3 }); tip.position.x = c.L;
+    const tw = new T3.Vector3(base.x + Math.cos(Math.atan2(-dz, dx)) * Math.cos(pitch) * c.L, base.y + Math.sin(pitch) * c.L, base.z - Math.sin(Math.atan2(-dz, dx)) * Math.cos(pitch) * c.L);
+    hook.position.set(c.hx - g.position.x, c.hy, c.hz - g.position.z).applyAxisAngle(new T3.Vector3(0, 1, 0), -g.rotation.y);
+    const tl = tw.clone().sub(g.position).applyAxisAngle(new T3.Vector3(0, 1, 0), -g.rotation.y), mid = tl.clone().add(hook.position).multiplyScalar(.5);
+    c.cable.position.copy(mid); c.cable.scale.y = Math.max(.1, tl.distanceTo(hook.position)); c.cable.lookAt(g.localToWorld(tl.clone())); c.cable.rotateX(Math.PI / 2);
+  };
+  c.setOut = e => { c.out = e; outs.forEach(o => { o.position.z = o.userData.sd * (1.1 + e * 1.2); o.userData.pad.position.y = -.5 - e * .2 }) };
+  return c;
+}
+async function craneArrive(S, k, x) {
+  const c = makeMobileCrane(); c.g.position.set(x + 70, 0, H3.lane); S.scene.add(c.g); k.mcrane = c; c.hx = x + 6; c.hz = H3.lane; c.hy = 6;
+  await S.anim(7000, e => { c.g.position.x = lerp(x + 70, x, e); c.hx = c.g.position.x + 6; c.pose() }, EZ.out);
+  await S.anim(1400, e => { c.setOut(e); c.pose() }, EZ.io); return c;
+}
+async function craneLeave(S, k) {
+  const c = k.mcrane; if (!c) return; k.mcrane = null; await craneHook(S, c, c.g.position.x + 6, 6, c.g.position.z, 1500); await S.anim(1200, e => { c.setOut(1 - e); c.pose() }, EZ.io);
+  const x0 = c.g.position.x; await S.anim(7000, e => { c.g.position.x = x0 - e * 95; c.hx = c.g.position.x + 6; c.pose() }, EZ.in); S.scene.remove(c.g);
+}
+const craneHook = (S, c, x, y, z, ms) => { const a = [c.hx, c.hy, c.hz]; return S.anim(ms, e => { c.hx = lerp(a[0], x, e); c.hy = lerp(a[1], y, e); c.hz = lerp(a[2], z, e); c.pose() }, EZ.io) };
+// un levage : le crochet descend sur le plateau, prend la pièce, monte, pivote au-dessus de sa place, la dépose
+async function craneLift(S, c, truck, L, tgt) {
+  const idx = (() => { const ch = truck.cargo.children; for (let i = ch.length - 1; i >= 0; i--) if (ch[i].userData.load === L) return i; return -1 })(); if (idx < 0) return false;
+  const m = truck.cargo.children[idx], p = new T3.Vector3(); m.getWorldPosition(p); S.root.worldToLocal(p);
+  await craneHook(S, c, p.x, 8, p.z, 1600); await craneHook(S, c, p.x, p.y + .45, p.z, 1100);
+  truck.cargo.remove(m); c.hook.add(m); m.position.set(0, -.55, 0); m.rotation.set(0, 0, 0);
+  const safe = Math.max(9, tgt[1] + 3); await craneHook(S, c, p.x, safe, p.z, 1300); await craneHook(S, c, tgt[0], safe, tgt[2], 2000); await craneHook(S, c, tgt[0], tgt[1] + .6, tgt[2], 1200);
+  c.hook.remove(m); S.scene.add(m); m.position.set(tgt[0], tgt[1], tgt[2]); S.anim(500, e => m.scale.setScalar(Math.max(.01, 1 - e * .9)), EZ.io).then(() => S.scene.remove(m));
+  await craneHook(S, c, tgt[0], safe, tgt[2], 900); return true;
+}
+
+/* ----- Les habitants : une fois la construction finie, on vient la visiter (spectateurs, disciples, lecteurs…) ----- */
+const VISITORS = {
+  cinema: () => [0, 1, 2, 3].map(i => ({ path: [[-3 + i * 2, 17], [(i % 2 ? 1 : -1) * .7, 12], [(i % 2 ? 1 : -1) * .5, 7.6], [(i % 2 ? 1 : -1) * .35, 6.4]], enter: true, delay: i * 4 })),
+  sanctuary: () => [0, 1, 2].map(i => ({ path: [[5 + i, 17], [0, 13.6], [0, 7.4], [0, 6.2, .3], [(i - 1) * 1.6, 3, .6]], pose: 'kneel', face: [0, -3], delay: i * 6 })),
+  trophyF: () => [0, 1].map(i => ({ path: [[-9.5 + i * 2, 17], [-8.5 + (i ? .5 : -.5), 13.6], [-8.5 + (i ? 1.6 : -1.6), 7.5]], pose: 'reach', face: [-8.5, -2], delay: i * 5 })),
+  trophyB: () => [0, 1].map(i => ({ path: [[7.5 + i * 2, 17], [8.5 + (i ? .5 : -.5), 13.6], [8.5 + (i ? 1.6 : -1.6), 7.5]], pose: 'reach', face: [8.5, -2], delay: i * 5 + 2 }))
+};
+Object.assign(Site3D.prototype, {
+  spawnVisitors() {
+    this.clearResidents(); const mk = (KINDS[this.kind] || {}).visitors || VISITORS[this.kind]; if (!mk) return;
+    mk(this).forEach((v, i) => { const w = makeWorker({ civil: true, vest: [0x2f4a6e, 0xb04a3a, 0xe8e4da, 0x4a6b4a, 0x8a5a9a, 0xd8a03a][i % 6], pants: [0x30343a, 0x6a5a48, 0x2f3a4a][i % 3] }); const [x, z, y = 0] = v.path[0]; w.x = x; w.z = z; w.y = y; w.visit = { ...v, i: 1, dir: 1, wait: v.delay || 0, hid: v.delay > 0 }; w.g.visible = !w.visit.hid; this.scene.add(w.g); this.residents.push(w) });
+  },
+  // une visite : on suit le chemin, on s'arrête (on contemple, on médite) ou on entre, puis on revient
+  updateVisitor(w, dt) {
+    const v = w.visit; if (v.wait > 0) { v.wait -= dt; w.moving = false; if (v.wait <= 0) { if (v.hid) { v.hid = false; w.g.visible = true; const [x, z, y = 0] = v.path[0]; w.x = x; w.z = z; w.y = y; v.i = 1; v.dir = 1 } w.pose = null } return }
+    const [tx, tz, ty = 0] = v.path[v.i], dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz);
+    if (d < .05) {
+      if (v.dir > 0 && v.i === v.path.length - 1) { if (v.enter) { v.hid = true; w.g.visible = false; v.wait = rnd(6, 12) } else { v.dir = -1; v.wait = rnd(4, 8); w.pose = v.pose || null; if (v.face) w.tyaw = Math.atan2(v.face[0] - w.x, v.face[1] - w.z) } return }
+      if (v.dir < 0 && v.i === 0) { v.hid = true; w.g.visible = false; v.wait = rnd(5, 10); return }
+      v.i += v.dir; return;
+    }
+    const s = Math.min(d, 1.2 * dt), y0 = w.y; w.x += dx / d * s; w.z += dz / d * s; w.y = y0 + (ty - y0) * Math.min(1, s / Math.max(d, .01)); w.step += s; w.moving = true; w.tyaw = Math.atan2(dx, dz); w.pose = null;
+  }
+});
+
+/* ----- Le gabarit des constructions : on ne décrit que les pièces (étape, nombre, livraison, échafaudage, grue), le moteur fait le reste ----- */
+const TPL = {};
+function defineKind(id, cfg) {
+  TPL[id] = cfg; const cx = cfg.cx ?? 0, cz = cfg.cz ?? -3;
+  const over = { 0: cfg.intro || ['Le terrain', 'Une parcelle attend sa construction'] }; cfg.parts.forEach(p => { over[p.stage] = [p.name, p.desc || ''] });
+  KINDS[id] = { label: cfg.label, the: cfg.the, sign: cfg.sign, signBg: cfg.signBg || '#2f5e4e', min: 20, scene: true, plot: true, act: Array.from({ length: 20 }, (_, i) => i + 1), skip: [], jobs: () => cfg.jobs, over, visitors: cfg.visitors };
+  if (!KIND_ORDER.includes(id)) KIND_ORDER.splice(KIND_ORDER.indexOf('cabane'), 0, id);
+  const ring = (r, a0 = 0) => [0, 1, 2, 3].map(i => { const a = a0 + i * Math.PI / 2 + Math.PI / 4; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r] });
+  const auto = (p) => { const [ax, , az] = p.at || [cx, 1, cz], R = p.spread || 3.2; return [[ax - R * .8, az + R, p.pose || 'hammer', ax, az], [ax + R * .8, az + R, p.pose || 'hammer', ax, az], [ax - R, az + .3, p.pose || 'reach', ax, az], [ax + R, az + .3, p.pose || 'reach', ax, az]].map(([x, z, ...r]) => [Math.max(-16, Math.min(16, x)), Math.max(-13, Math.min(14, z)), ...r]) };
+  cfg.jobs = {}; const list = [];
+  cfg.parts.forEach(p => { if (p.stage === 20) return; const sp = { n: p.n || 4, truck: p.truck, scaf: p.scaf, crane: p.crane, at: p.at, fx: p.fx ?? 'dust', focus: p.focus || [cx, Math.max(3, (p.at?.[1] || 2) * .8), cz, p.dist || 48], spots: p.spots || auto(p), ms: p.ms || 8000 }; p.spec = sp; list[p.stage] = sp; cfg.jobs[p.stage] = { work: (S, todo) => crewStage(S, todo, sp, sancGo) } });
+  specLoads(list.filter(Boolean));
+  cfg.jobs[20] = cfg.jobs[20] || { async work(S, todo) {
+    const k = S.h.k, p0 = todo.map(d => d.it.p); truckGone(S, k); k.busy = true; S.kindSync(); S.focus(cx, 8, cz, 60);
+    const away = Promise.all(k.crew.map((w, i) => S.wait(i * 400).then(() => sancGo(S, w, 19 + i, 13.6))));
+    let next = 1; await S.anim(12000, e => { cairnSet(todo, p0, e); if (e * 12 > next) { next += rnd(.7, 1.3); firework(S, cx + rnd(-6, 6), cz + rnd(-4, 2), rgb(CHAKRA_C[(Math.random() * 7) | 0])) } }, EZ.io);
+    await away; k.busy = false; S.kindSync();
+  } };
+}
+Object.assign(Site3D.prototype, {
+  buildTemplate() {
+    const cfg = TPL[this.kind], sc = this.scene, k = this.h.k; this.h.bushes.forEach(b => b.visible = false); this.trees.visible = false; this.h.plants.forEach(g => g.visible = false);
+    const M = { gold: STD(0xe0b040, { m: .35, r: .3, e: 0x5a3a00, ei: .2 }), stone: STD(0xcfc6b4, { r: .9 }), white: STD(0xf3efe6, { r: .55 }), dark: STD(0x23272b, { r: .5 }), red: STD(0xb8322c, { r: .55 }), wood: STD(0x9a6a40, { map: this.tx.wood, r: .8 }), glass: new T3.MeshStandardMaterial({ color: 0xbfe3f2, roughness: .1, metalness: .2, transparent: true, opacity: .45, depthWrite: false }), dirt: STD(0x6a4a30, { map: this.tx.dirt, r: 1 }), green: STD(0x5f9a4a, { r: .9 }), silver: STD(0xd5d9dd, { m: .6, r: .25 }) };
+    const ctx = { M, sc, add: (o, live) => { o.visible = false; sc.add(o); o.traverse(m => { if (m.isMesh) m.castShadow = true }); if (live) k.live.push(o); return o }, grp: (x = 0, y = 0, z = 0) => { const g = new T3.Group(); g.position.set(x, y, z); return g }, color: c => STD(c, { r: .6 }) };
+    k.live = []; k.parts = cfg.parts.map(p => ({ p, objs: [].concat(p.make(ctx)) })); k.ft = 0; k.busy = false;
+    k.home = cfg.home || [[14.6, 12], [15.6, 11.2], [13.6, 11.4], [16, 12.6]];
+    k.crew = k.home.map(([x, z]) => { const w = makeWorker({ vest: 0xd9b24a, hat: 0xf6efe0 }); w.x = x; w.z = z; w.tyaw = w.yaw = Math.PI; w.g.visible = false; sc.add(w.g); return w });
+    k.noBake = [...k.live, ...k.crew.map(w => w.g)];
+    if (cfg.build) cfg.build(ctx, k);
+  },
+  templateSync() {
+    const k = this.h.k, P = i => this.prog(i); this.h.plants.forEach(g => g.visible = false);
+    k.parts.forEach(({ p, objs }) => {
+      const e = P(p.stage), n = objs.length;
+      objs.forEach((o, i) => {
+        const q = clamp01(e * n - i);
+        if (p.mode === 'pop') popIn(o, q);
+        else if (p.mode === 'rise') { o.visible = q > 0; o.userData.y0 ??= o.position.y; o.position.y = o.userData.y0 + (1 - EZ.out(q)) * 6 }
+        else if (p.mode === 'stake') { o.visible = q > 0 && P(p.stage + 1) < 1; o.userData.y0 ??= o.position.y; o.position.y = o.userData.y0 + (1 - q) * .45 }
+        else growY(o, q);
+        if (p.until && P(p.until) >= 1) o.visible = false;
+      });
+    });
+    TPL[this.kind].sync?.(k, P);
+    k.crew.forEach(w => { w.g.visible = (P(1) > 0 || k.busy) && P(20) < 1 });
+  },
+  tickTemplate(dt) { const k = this.h.k; if (!k || !k.parts) return; k.ft += dt; TPL[this.kind].tick?.(k, k.ft, dt, this); k.crew.forEach(w => { if (w.g.visible) w.update(dt, this) }) }
+});
+
+// ── Modèle « Phare » : une tour rayée rouge et blanche, sa lanterne, la maison du gardien
+defineKind('lighthouse', { label: 'Phare', the: 'le phare', sign: 'PHARE', signBg: '#b8322c', intro: ['Le terrain', 'Face à la mer, une parcelle attend son phare'],
+  visitors: () => [0, 1].map(i => ({ path: [[6 + i, 17], [6.5, 13.6], [6.5, 3.2]], pose: 'reach', face: [0, -3], delay: i * 5 })),
+  parts: [
+    { stage: 1, name: 'Le tracé', n: 4, mode: 'stake', pose: 'hammer', at: [0, .5, -3], spread: 4.2, make: c => [[-3.4, -6.4], [3.4, -6.4], [3.4, .4], [-3.4, .4]].map(([x, z]) => c.add(AT(CY(.06, .06, 1, c.M.wood, 6), x, .5, z))) },
+    { stage: 2, name: 'Les fondations', n: 3, truck: { type: 'dump', x: 6 }, pose: 'dig', fx: 'dirt', at: [0, .2, -3], make: c => [c.add(AT(CY(3.9, 3.9, .06, c.M.dirt, 32), 0, .03, -3))], until: 3 },
+    { stage: 3, name: 'Le socle', n: 4, truck: { type: 'mixer', x: 6 }, pose: 'kneel', at: [0, .6, -3], make: c => [c.add(AT(CY(3.4, 3.8, 1.2, c.M.stone, 32), 0, .6, -3))] },
+    ...[0, 1, 2, 3, 4, 5].map(i => ({ stage: 4 + i, name: `La tour (${i + 1}/6)`, n: 4, truck: { type: 'flatbed', x: 6, load: i % 2 ? 'stone' : 'blocks' }, crane: i >= 3, fx: 'dust', at: [0, 1.2 + 2.4 * i + 1.2, -3],
+      scaf: i < 3 ? [{ x: 0, z: .6, w: 5, H: Math.max(2.4, 2.4 * (i + 1)), lv: i + 1 }] : undefined, spots: i < 3 ? [{ sc: 0, lx: -1, lv: i + 1, pose: 'hammer', f: [0, -3] }, { sc: 0, lx: 1.2, lv: i + 1, pose: 'hammer', f: [0, -3] }, [3.6, 1.2, 'reach', 0, -3]] : [[3.6, 1.2, 'reach', 0, -3], [-3.6, 1.2, 'reach', 0, -3]],
+      make: c => { const r0 = 2.6 - i * .13, r1 = r0 - .13; return [c.add(AT(CY(r1, r0, 2.4, i % 2 ? c.M.white : c.M.red, 28), 0, 1.2 + 2.4 * i + 1.2, -3))] } })),
+    { stage: 10, name: 'La galerie', n: 4, truck: { type: 'flatbed', x: 6, load: 'gold' }, crane: true, at: [0, 15.8, -3], spots: [[3.6, 1.2, 'reach', 0, -3], [-3.6, 1.2, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 15.6, -3); g.add(AT(CY(2.5, 2.5, .2, c.M.dark, 28), 0, 0, 0)); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; g.add(AT(CY(.04, .04, .9, c.M.dark, 4), Math.cos(a) * 2.4, .45, Math.sin(a) * 2.4)) } g.add(AT(MS(new T3.TorusGeometry(2.4, .04, 6, 40), c.M.dark), 0, .9, 0).rotateX(Math.PI / 2)); return [c.add(g)] } },
+    { stage: 11, name: 'La lanterne', n: 3, truck: { type: 'flatbed', x: 6, load: 'panels' }, crane: true, at: [0, 17, -3], spots: [[3.6, 1.2, 'reach', 0, -3]], make: c => { const g = c.grp(0, 15.7, -3); g.add(AT(MS(new T3.CylinderGeometry(1.3, 1.3, 2.2, 16, 1, true), c.M.glass), 0, 1.1, 0)); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.add(AT(CY(.05, .05, 2.2, c.M.dark, 4), Math.cos(a) * 1.32, 1.1, Math.sin(a) * 1.32)) } return [c.add(g)] } },
+    { stage: 12, name: 'La coupole', n: 2, truck: { type: 'flatbed', x: 6, load: 'gold' }, crane: true, at: [0, 18.6, -3], spots: [[3.6, 1.2, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 17.9, -3); g.add(MS(new T3.SphereGeometry(1.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), c.M.red)); g.add(AT(MS(new T3.SphereGeometry(.18, 10, 8), c.M.gold), 0, 1.65, 0)); return [c.add(g)] } },
+    { stage: 13, name: 'La girouette', n: 1, truck: { type: 'flatbed', x: 6, load: 'gold' }, crane: true, at: [0, 20, -3], spots: [[3.6, 1.2, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 19.7, -3); g.add(AT(CY(.03, .03, 1, c.M.dark, 4), 0, .5, 0)); BX(.9, .05, .05, c.M.gold, 0, 1, 0, g); BX(.25, .25, .04, c.M.gold, .45, 1, 0, g); return [c.add(g, true)] } },
+    { stage: 14, name: 'La maison du gardien', n: 6, truck: { type: 'flatbed', x: 6, load: 'blocks' }, pose: 'hammer', at: [7, 1.5, -2], make: c => { const g = c.grp(7, 0, -2); BX(5, 3, 4, c.M.white, 0, 1.5, 0, g); const r = MS(new T3.CylinderGeometry(0, 3.9, 1.6, 4, 1), c.M.red); r.rotation.y = Math.PI / 4; r.scale.set(1, 1, .8); r.position.y = 3.8; g.add(r); return [c.add(g)] } },
+    { stage: 15, name: 'Porte et fenêtres', n: 3, truck: { type: 'flatbed', x: 6, load: 'boards' }, pose: 'reach', at: [7, 1.3, .1], mode: 'pop', make: c => [c.add(AT(BX(1, 2, .08, c.M.wood), 7, 1, .03)), c.add(AT(BX(.9, .8, .06, c.M.glass), 5.6, 1.8, .03)), c.add(AT(BX(.9, .8, .06, c.M.glass), 8.4, 1.8, .03))] },
+    { stage: 16, name: 'Le chemin de galets', n: 8, truck: { type: 'flatbed', x: 6, load: 'stone' }, pose: 'kneel', at: [6.5, .1, 7], mode: 'pop', make: c => Array.from({ length: 8 }, (_, i) => c.add(AT(CY(.55, .6, .1, c.M.stone, 10), 6.5 + Math.sin(i) * .3, .05, 13 - i * 1.5))) },
+    { stage: 17, name: 'Bancs et réverbères', n: 4, truck: { type: 'flatbed', x: 6, load: 'boards' }, pose: 'hammer', at: [2.5, .5, 7], mode: 'pop', make: c => [c.add(AT(BX(1.8, .12, .5, c.M.wood), 2.6, .5, 6)), c.add(AT(BX(1.8, .12, .5, c.M.wood), 2.6, .5, 9)), ...[4.6, 10.6].map(z => { const g = c.grp(4.2, 0, z); g.add(AT(CY(.06, .08, 3, c.M.dark, 6), 0, 1.5, 0)); g.add(AT(MS(new T3.SphereGeometry(.2, 10, 8), STD(0xfff2c8, { e: 0xffd890, ei: .8 })), 0, 3.1, 0)); return c.add(g) })] },
+    { stage: 18, name: 'Le jardin marin', n: 6, truck: { type: 'flatbed', x: 6, load: 'crates' }, pose: 'kneel', at: [-5, .3, 4], mode: 'pop', make: c => Array.from({ length: 6 }, (_, i) => c.add(AT(MS(blobGeo(.6, { detail: 1, amp: .3, dark: 0x4f7d3e, light: 0x8fbf6a, seed: i }), Object.assign(STD(0xffffff, { r: .9 }), { vertexColors: true })), -7 + (i % 3) * 2, .4, 2 + Math.floor(i / 3) * 3))) },
+    { stage: 19, name: 'La lumière', n: 2, truck: { type: 'flatbed', x: 6, load: 'gold' }, crane: true, at: [0, 16.8, -3], spots: [[3.6, 1.2, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 16.8, -3), m = new T3.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: .16, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide }); g.add(MS(new T3.SphereGeometry(.45, 14, 10), STD(0xfff6d8, { e: 0xffe08a, ei: 1.6 }))); const b = MS(new T3.ConeGeometry(2.2, 24, 20, 1, true), m, false, false); b.rotation.z = Math.PI / 2; b.position.x = 12; const arm = new T3.Group(); arm.add(b); g.add(arm); g.userData.arm = arm; return [c.add(g, true)] } },
+    { stage: 20, name: 'L\'inauguration', n: 1, at: [0, 3, 6], mode: 'pop', make: c => { const g = c.grp(0, 0, 0); const cols = [0xb8322c, 0xf3efe6, 0x2a72c4, 0xe0b040]; for (let i = 0; i < 14; i++) { const t = i / 13; g.add(AT(BX(.3, .4, .02, STD(cols[i % 4], { r: .7 })), lerp(-1, 7, t), 2.6 + Math.sin(t * Math.PI) * -.5 + 1.4 * (1 - t), lerp(-.5, 0, t))) } return [c.add(g)] } }
+  ],
+  tick: (k, t) => { const L = k.parts.find(x => x.p.stage === 19)?.objs[0]; if (L && L.visible) L.userData.arm.rotation.y = t * .6; const W = k.parts.find(x => x.p.stage === 13)?.objs[0]; if (W && W.visible) W.rotation.y = Math.sin(t * .3) * 1.2 }
+});
+// ── Modèle « Observatoire » : rotonde blanche, coupole argentée qui s'ouvre, télescope, jardin des planètes
+defineKind('observatory', { label: 'Observatoire', the: 'l\'observatoire', sign: 'OBSERVATOIRE', signBg: '#23305a', intro: ['Le terrain', 'Une parcelle attend son observatoire'],
+  visitors: () => [0, 1, 2].map(i => ({ path: [[6 + i, 17], [5, 13.6], [5 - i * 1.6, 5.2]], pose: 'reach', face: [0, -3], delay: i * 4 })),
+  parts: [
+    { stage: 1, name: 'Le tracé', n: 4, mode: 'stake', at: [0, .5, -3], spread: 5, make: c => [[-5, -8], [5, -8], [5, 2], [-5, 2]].map(([x, z]) => c.add(AT(CY(.06, .06, 1, c.M.wood, 6), x, .5, z))) },
+    { stage: 2, name: 'Les fondations', n: 3, truck: { type: 'dump', x: 7 }, pose: 'dig', fx: 'dirt', at: [0, .2, -3], spread: 4, make: c => [c.add(AT(CY(5.4, 5.4, .06, c.M.dirt, 36), 0, .03, -3))], until: 3 },
+    { stage: 3, name: 'Le socle', n: 4, truck: { type: 'mixer', x: 7 }, pose: 'kneel', at: [0, .5, -3], spread: 4.5, make: c => [c.add(AT(CY(5, 5.3, 1, c.M.stone, 40), 0, .5, -3))] },
+    ...[0, 1, 2].map(i => ({ stage: 4 + i, name: `La rotonde (${i + 1}/3)`, n: 6, truck: { type: 'flatbed', x: 7, load: 'blocks' }, at: [0, 1 + 1.1 + i * 2.2, -3], spread: 5.2, scaf: i ? [{ x: 0, z: 2.4, w: 6, H: 2.2 * i + 1, lv: i }] : undefined,
+      spots: i ? [{ sc: 0, lx: -1.5, lv: i, pose: 'hammer', f: [0, -3] }, { sc: 0, lx: 1.5, lv: i, pose: 'hammer', f: [0, -3] }, [5.6, 1, 'reach', 0, -3]] : undefined, make: c => [c.add(AT(MS(new T3.CylinderGeometry(4.4, 4.4, 2.2, 36, 1, true), c.M.white), 0, 1 + 1.1 + i * 2.2, -3))] })),
+    { stage: 7, name: 'La corniche', n: 4, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, at: [0, 7.7, -3], spots: [[5.6, 1, 'reach', 0, -3], [-5.6, 1, 'reach', 0, -3]], mode: 'pop', make: c => [c.add(AT(MS(new T3.TorusGeometry(4.45, .2, 8, 48), c.M.gold), 0, 7.6, -3).rotateX(Math.PI / 2))] },
+    { stage: 8, name: 'La coupole', n: 6, truck: { type: 'flatbed', x: 7, load: 'panels' }, crane: true, at: [0, 10, -3], spots: [[5.6, 1, 'reach', 0, -3], [-5.6, 1, 'reach', 0, -3]], make: c => { const g = c.grp(0, 7.6, -3); g.add(MS(new T3.SphereGeometry(4.5, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), c.M.silver)); const slit = BX(1.1, .1, 4.6, c.M.dark, 0, 0, 0); slit.position.set(0, 3.2, 1.6); slit.rotation.x = -.62; g.add(slit); g.userData.slit = slit; return [c.add(g, true)] } },
+    { stage: 9, name: 'Le télescope', n: 3, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, at: [0, 9, -3], spots: [[5.6, 1, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 7.6, -1.6); g.add(AT(CY(.45, .55, 4.6, c.M.dark, 16), 0, 2.2, 0).rotateX(-.62)); g.add(AT(CY(.5, .5, .15, c.M.gold, 16), 0, 4.1, 2.6).rotateX(-.62)); return [c.add(g, true)] } },
+    { stage: 10, name: 'L\'escalier', n: 6, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [0, .5, 3], make: c => Array.from({ length: 6 }, (_, i) => c.add(AT(BX(2.4, .2 * (i + 1), .5, c.M.stone), 0, .1 * (i + 1), 4.6 - i * .5))) },
+    { stage: 11, name: 'La porte', n: 2, truck: { type: 'flatbed', x: 7, load: 'boards' }, pose: 'reach', at: [0, 2, 1.5], mode: 'pop', make: c => [c.add(AT(BX(1.6, 2.6, .12, c.M.wood), 0, 2.3, 1.42)), c.add(AT(MS(new T3.TorusGeometry(.9, .08, 6, 20, Math.PI), c.M.gold), 0, 3.6, 1.48))] },
+    { stage: 12, name: 'Les hublots', n: 6, truck: { type: 'flatbed', x: 7, load: 'panels' }, pose: 'reach', at: [0, 4, -3], spread: 5.4, mode: 'pop', make: c => [0.9, 1.6, 2.3, 3.9, 4.6, 5.3].map(a => c.add(AT(MS(new T3.CircleGeometry(.45, 18), STD(0x9fc3d6, { r: .1, e: 0x203040, ei: .4 })), Math.cos(a) * 4.42, 5, -3 + Math.sin(a) * 4.42).rotateY(Math.PI / 2 - a))) },
+    { stage: 13, name: 'La terrasse', n: 6, truck: { type: 'flatbed', x: 7, load: 'boards' }, pose: 'hammer', at: [9, .3, -3], make: c => Array.from({ length: 6 }, (_, i) => c.add(AT(BX(5, .2, .9, c.M.wood), 9.5, .25, -6 + i * .95))) },
+    { stage: 14, name: 'Les lunettes', n: 2, truck: { type: 'flatbed', x: 7, load: 'gold' }, pose: 'reach', at: [9.5, 1, -3], mode: 'pop', make: c => [-5, -1].map(z => { const g = c.grp(9.5, .35, z); [-1, 0, 1].forEach(a => g.add(AT(CY(.03, .03, 1.3, c.M.dark, 4), Math.cos(a * 2.1) * .3, .6, Math.sin(a * 2.1) * .3))); g.add(AT(CY(.12, .16, 1.3, c.M.gold, 10), 0, 1.35, 0).rotateX(-.7)); return c.add(g) }) },
+    { stage: 15, name: 'Le cadran solaire', n: 2, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [-9, .5, 3], mode: 'pop', make: c => [c.add(AT(CY(1.2, 1.3, .7, c.M.stone, 24), -9, .35, 3)), c.add(AT(BX(.06, .8, 1, c.M.gold), -9, 1.1, 3))] },
+    { stage: 16, name: 'Le jardin des planètes', n: 7, truck: { type: 'flatbed', x: 7, load: 'gold' }, pose: 'reach', at: [-8, 1.5, -6], mode: 'pop', make: c => CHAKRA_C.map((col, i) => { const g = c.grp(-12 + i * 1.6, 0, -7 + Math.sin(i) * 1.2); g.add(AT(CY(.06, .08, 1.6, c.M.dark, 6), 0, .8, 0)); g.add(AT(MS(new T3.SphereGeometry(.25 + (i % 3) * .1, 14, 10), STD(col, { e: col, ei: .35, r: .4 })), 0, 1.8, 0)); return c.add(g) }) },
+    { stage: 17, name: 'Les lanternes', n: 4, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'kneel', at: [2, .5, 8], mode: 'pop', make: c => [[-1.6, 6.5], [1.6, 6.5], [-1.6, 10], [1.6, 10]].map(([x, z]) => { const g = c.grp(x, 0, z); g.add(AT(CY(.12, .16, 1, c.M.stone, 8), 0, .5, 0)); g.add(AT(BX(.4, .4, .4, STD(0xfff0c8, { e: 0xffc070, ei: .9 })), 0, 1.2, 0)); return c.add(g) }) },
+    { stage: 18, name: 'L\'allée', n: 6, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [0, .1, 9], mode: 'pop', make: c => Array.from({ length: 6 }, (_, i) => c.add(AT(BX(2.2, .08, 1.4, c.M.stone), 0, .04, 5.6 + i * 1.5))) },
+    { stage: 19, name: 'La coupole s\'ouvre', n: 2, at: [0, 10, -3], fx: 'gold', spots: [[5.6, 1, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 12.5, -3); const m = new T3.MeshBasicMaterial({ color: 0xcfe0ff, transparent: true, opacity: .14, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide }), b = MS(new T3.CylinderGeometry(.2, 1.6, 30, 14, 1, true), m, false, false); b.position.y = 15; g.add(b); g.rotation.x = -.62; return [c.add(g, true)] } },
+    { stage: 20, name: 'La nuit des étoiles', n: 1, at: [0, 3, 6], mode: 'pop', make: c => { const g = c.grp(0, 0, -3), sm = STD(0xfff4d0, { e: 0xffe6a0, ei: 1.4 }), sg = new T3.OctahedronGeometry(.14, 0); for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 6 + (i % 5); g.add(AT(MS(sg, sm, false, false), Math.cos(a) * r, 12 + (i * 7 % 40) / 40 * 8, Math.sin(a) * r)) } return [c.add(g, true)] } }
+  ],
+  tick: (k, t) => { const D = k.parts.find(x => x.p.stage === 8)?.objs[0], open = k.parts.find(x => x.p.stage === 19)?.objs[0]; if (D && D.visible && open && open.visible) D.rotation.y = Math.sin(t * .1) * .4; const S20 = k.parts.find(x => x.p.stage === 20)?.objs[0]; if (S20 && S20.visible) S20.rotation.y = t * .05 }
+});
+
 /* ===== Le monde : une seule côte, une route, un ciel ; chaque chantier occupe sa parcelle ===== */
 // Abscisses des parcelles le long de la route (la première au centre, les suivantes de part et d'autre)
 // Le quartier : deux rangées de parcelles face à face de part et d'autre de l'avenue (la rangée d'en face est retournée)
@@ -4490,6 +4678,7 @@ Object.assign(Site3D.prototype, {
   },
   updateResidents(dt) {
     for (const w of this.residents || []) {
+      if (w.visit) { this.updateVisitor(w, dt); if (w.g.visible) w.update(dt, this); continue }
       if (w.beat) { const b = w.beat; w.x += b.dir * b.speed * dt; w.step += b.speed * dt; w.moving = true; if (w.x > b.b || w.x < b.a) b.dir *= -1; w.z = b.z; w.tyaw = b.dir > 0 ? Math.PI / 2 : -Math.PI / 2 }
       if (w.route) { const [tx, tz] = w.route[w.ri], dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz); if (w.pause > 0) { w.pause -= dt; w.moving = false } else if (d < .05) { w.ri = (w.ri + 1) % w.route.length; w.pause = rnd(1.5, 4) } else { const s = Math.min(d, w.speed * dt); w.x += dx / d * s; w.z += dz / d * s; w.step += s; w.moving = true; w.tyaw = Math.atan2(dx, dz) } w.y = this.floorAt(w.x, w.z) }
       w.update(dt, this);
@@ -5817,6 +6006,8 @@ async function siteStage(ctl, k, f0, f1, rate) {
     if (S.reward) S.reward(`Étape ${iAct}`, 'terminée', 0, 10, 0);
     // les constructions sur mesure gardent leur camion garé jusqu'à la fin (l'équipe vient s'y réapprovisionner)
     if (k < SITE_N && !KINDS[S.kind]?.scene) await S.leaveAll();
+    // la construction est finie : les premiers visiteurs arrivent
+    if (KINDS[S.kind]?.scene && k === activeStages(S.kind).slice(-1)[0] && S.spawnVisitors) S.spawnVisitors();
   }
 }
 function setRun(ctl, k) {
