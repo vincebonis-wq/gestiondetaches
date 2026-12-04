@@ -166,6 +166,10 @@ details.done-sec summary{cursor:pointer;color:var(--muted);font-weight:600;margi
 .site-cam button{background:rgba(20,26,25,.72);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;min-width:32px;height:32px;padding:0 9px;font-size:16px;font-weight:700}
 .site-cam .site-follow{font-size:12px}
 .site-cam [hidden]{display:none}
+.site-pad{position:absolute;z-index:1;left:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,32px);gap:4px}
+.site-pad button{background:rgba(20,26,25,.62);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;height:30px;font-size:13px;touch-action:none;user-select:none;-webkit-user-select:none}
+.site-pad button:active{background:rgba(217,166,64,.85)}
+.site.small .site-pad{display:none}
 .site-run{max-width:calc(100% - 150px)}
 .site-run[hidden]{display:none}
 .flash{animation:flash 1.8s ease}
@@ -2642,6 +2646,7 @@ class Site3D {
     this.setCrane(!DU && s >= 6 && s < 10 ? 1 : 0); this.crane.phi = .9; this.crane.r = 18; this.crane.L = 8; this.crane.ox = this.crane.oz = this.crane.vx = this.crane.vz = 0; this.crane.slot.clear?.(); while (this.crane.slot.children.length) this.crane.slot.remove(this.crane.slot.children[0]);
     this.setScaf('gf', !DU && s >= 6 && s < 12 ? 1 : 0); this.setScaf('up', !DU && s >= 8 && s < 12 && !KINDS[this.kind].low ? 1 : 0);
     for (const v of this.vehicles) { this.scene.remove(v.g); if (v.pipe) this.scene.remove(v.pipe) } for (const w of this.workers) this.scene.remove(w.g);
+    const kk = this.h.k; if (kk && kk.scafs) { kk.scafs.gs.forEach(g => this.scene.remove(g)); kk.scafs = null } if (kk && kk.crew) kk.crew.forEach(w => { if (w.y > .1 && !kk.busy) w.y = 0 });
     this.vehicles = []; this.workers = []; this.clods = []; this.fxN.list = []; this.fxA.list = [];
     const pile = !DU && s >= 13 && s < 18 ? 1 : 0; this.h.pile.scale.set(Math.max(.001, 2.6 * pile), Math.max(.001, 1.3 * pile), Math.max(.001, 2 * pile));
     this.syncItems(true);
@@ -3298,13 +3303,18 @@ const CARGO = {
 // le chargement est rangé dans la benne : en rangées, posé à plat, couche après couche (jamais en l'air ni hors du plateau)
 const BEDS = { flatbed: [5.1, 2.25], pickup: [1.85, 1.65], box: [3.4, 2] };
 function fillCargo(v, entries) {
-  // une couche par sorte de colis, au nombre près ; celle de l'étape en cours sur le dessus
-  if (!v.cargo) return; const bed = BEDS[v.type] || [2, 1.6]; let y0 = v.cargo.children.reduce((a, m) => Math.max(a, m.userData.top || 0), 0);
-  for (const [L, n] of entries.filter(([L, n]) => CARGO[L] && n > 0)) {
-    const probe = CARGO[L](), bb = new T3.Box3().setFromObject(probe), iw = bb.max.x - bb.min.x + .06, id = bb.max.z - bb.min.z + .06, ih = bb.max.y - bb.min.y;
-    const nx = Math.max(1, Math.min(Math.floor(bed[0] / iw), n)), nz = Math.max(1, Math.min(Math.floor(bed[1] / id), Math.ceil(n / nx))), per = nx * nz;
-    for (let i = 0; i < n; i++) { const l = Math.floor(i / per), j = i % per, m = i ? CARGO[L]() : probe; m.position.set(-((nx - 1) * iw) / 2 + (j % nx) * iw, y0 + l * (ih + .01) - bb.min.y, -((nz - 1) * id) / 2 + Math.floor(j / nx) * id); m.userData.load = L; m.userData.top = y0 + (l + 1) * (ih + .01); v.cargo.add(m) }
-    y0 += Math.ceil(n / per) * (ih + .01);
+  // les sortes de colis sont rangées côte à côte sur la longueur du plateau, chacune en piles régulières ; le tout centré, rien en porte-à-faux
+  if (!v.cargo) return; const bed = BEDS[v.type] || [2, 1.6];
+  const old = v.cargo.children.slice(), all = new Map(); old.forEach(m => all.set(m.userData.load, (all.get(m.userData.load) || 0) + 1)); old.forEach(m => v.cargo.remove(m));
+  entries.filter(([L, n]) => CARGO[L] && n > 0).forEach(([L, n]) => all.set(L, (all.get(L) || 0) + n));
+  const blocks = [...all].map(([L, n]) => { const probe = CARGO[L](), bb = new T3.Box3().setFromObject(probe), iw = bb.max.x - bb.min.x + .05, id = bb.max.z - bb.min.z + .05, ih = bb.max.y - bb.min.y; return { L, n, iw, id, ih, my: bb.min.y, nz: Math.max(1, Math.min(Math.floor(bed[1] / id), n)) } });
+  // le moins de couches possible, tant que tout tient sur la longueur
+  let lay = 1; const width = () => blocks.reduce((a, b) => a + Math.ceil(b.n / (b.nz * lay)) * b.iw, 0); while (width() > bed[0] && lay < 5) lay++;
+  let x = -Math.min(bed[0], width()) / 2;
+  for (const b of blocks) {
+    const nx = Math.ceil(b.n / (b.nz * lay)), per = nx * b.nz;
+    for (let i = 0; i < b.n; i++) { const l = Math.floor(i / per), j = i % per, col = Math.floor(j / b.nz), row = j % b.nz, inLay = Math.min(per, b.n - l * per), inCol = Math.min(b.nz, inLay - col * b.nz), cols = Math.ceil(inLay / b.nz), m = CARGO[b.L](); m.position.set(x + (nx - cols) * b.iw / 2 + (col + .5) * b.iw, l * (b.ih + .01) - b.my, -((inCol - 1) * b.id) / 2 + row * b.id); m.userData.load = b.L; v.cargo.add(m) }
+    x += nx * b.iw;
   }
 }
 // prendre un colis de la bonne sorte (le plus haut d'abord)
@@ -3357,7 +3367,8 @@ async function crewStage(S, todo, sp, go) {
   const k = S.h.k, p0 = todo.map(d => d.it.p), f = sp.focus || [0, 4, 2, 52]; k.busy = true; k.laneZ = sp.lane; S.kindSync(); S.focus(...f);
   const T = sp.truck, stK = todo[0] ? +(Object.keys(S.items).find(i => S.items[i].includes(todo[0].it)) || 0) : 0;
   // l'étape se compte en dépôts : N pièces pour l'étape entière ; cette fois-ci, on en pose autant que les cases cochées le permettent
-  const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), N = stageN(sp), f0 = mean(p0), f1 = mean(todo.map(d => d.to));
+  // l'avancement se mesure sur toute l'étape (toutes ses pièces), pas seulement sur celles qui bougent cette fois-ci
+  const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), N = stageN(sp), its = stK > 0 ? S.items[stK] : todo.map(d => d.it), f0 = mean(its.map(it => it.p)), f1 = mean(its.map(it => { const d = todo.find(x => x.it === it); return d ? d.to : it.p }));
   const d0 = Math.round(N * f0), C = T && T.load ? Math.max(0, Math.round(N * f1) - d0) : 0;
   const ws = sp.spots.map((s, i) => [k.crew[i], s]).filter(([w]) => w), carriers = d0 === 0 ? ws.filter(([, s]) => !Array.isArray(s) && s.carry) : [];
   let placers = ws.filter(([, s]) => !Array.isArray(s) && !carriers.some(c => c[1] === s)), porters = ws.filter(([, s]) => Array.isArray(s));
@@ -3381,7 +3392,9 @@ async function crewStage(S, todo, sp, go) {
       special = S.arrive(T.type, k.truck ? park + 7 : park, k.truck ? { z: H3.lane + 3.4 } : {}).then(async v => { if (Math.abs(v.z - H3.lane) > .3) await S.drive(v, v.x - 7, H3.lane, { yaw: 0 }); if (T.hose) v.pipe = hoseMesh(S, v, T.hose); k.special = v; return v });
     }
   }
-  const scs = (sp.scaf || []).map(s => scafAdd(S, s)), at = sp.at || [0, 1, 0];
+  // l'échafaudage reste monté tant que l'étape n'est pas finie (on ne le démonte pas pour le remonter aussitôt)
+  let scs; if (k.scafs && k.scafs.stK === stK && k.scafs.sp === sp) scs = k.scafs.gs; else { if (k.scafs) k.scafs.gs.forEach(g => scafRemove(S, g)); scs = (sp.scaf || []).map(s => scafAdd(S, s)); k.scafs = scs.length ? { stK, sp, gs: scs } : null }
+  const at = sp.at || [0, 1, 0];
   const truck = truckP ? await truckP : null;
   const fetch = async (w, L, i) => {
     if (!truck || !truck.cargo.children.some(m => m.userData.load === L)) return false; const [tx, tz] = vWorld(truck, -.6 + (i % 4) * .7, -1.9);
@@ -3390,8 +3403,8 @@ async function crewStage(S, todo, sp, go) {
   };
   const faceOf = (s, x, z) => Array.isArray(s) ? [s[3] ?? (sp.at ? sp.at[0] : x), s[4] ?? (sp.at ? sp.at[2] : 0)] : (s.f || null);
   const toPost = async (w, s) => {
-    if (!Array.isArray(s)) { const g = scs[s.sc]; await scafUp(S, w, g, s.lx, s.lv, go); const [fx, fz] = s.f || scafPt(g, s.lx, -2); cairnFace(w, fx, fz) }
-    else { const [x, z, , , , y] = s; await go(S, w, x, z, y); const [fx, fz] = faceOf(s, x, z); cairnFace(w, fx, fz) }
+    if (!Array.isArray(s)) { const g = scs[s.sc], u = g.userData, [tx, tz] = scafPt(g, s.lx, 0), ly = u.base + s.lv * u.H / u.lv; if (!(Math.abs(w.y - ly) < .2 && Math.hypot(w.x - tx, w.z - tz) < .5)) await scafUp(S, w, g, s.lx, s.lv, go); const [fx, fz] = s.f || scafPt(g, s.lx, -2); cairnFace(w, fx, fz) }
+    else { const [x, z, , , , y] = s; if (Math.hypot(w.x - x, w.z - z) > .4 || Math.abs(w.y - (y || 0)) > .3) await go(S, w, x, z, y); const [fx, fz] = faceOf(s, x, z); cairnFace(w, fx, fz) }
   };
   const work = (w, s) => { w.pose = Array.isArray(s) ? s[2] : s.pose; if (w.pose === 'dig') w.dp = 0 };
   let cur = 0;
@@ -3441,8 +3454,11 @@ async function crewStage(S, todo, sp, go) {
   }
   setE(1);
   ws.forEach(([w]) => { w.pose = null; w.setCarry(null) });
-  await Promise.all(ws.filter(([w, s]) => !Array.isArray(s) && scs[s.sc] && w.y > scs[s.sc].userData.base + .2).map(([w, s]) => scafDown(S, w, scs[s.sc])));
-  await Promise.all(scs.map(g => scafRemove(S, g)));
+  // étape finie : on redescend et on démonte ; sinon chacun reste à son poste pour la case suivante
+  if (stK > 0 && S.prog(stK) >= 1 - 1e-9) {
+    await Promise.all(ws.filter(([w, s]) => !Array.isArray(s) && scs[s.sc] && w.y > scs[s.sc].userData.base + .2).map(([w, s]) => scafDown(S, w, scs[s.sc])));
+    await Promise.all(scs.map(g => scafRemove(S, g))); if (k.scafs && k.scafs.gs === scs) k.scafs = null;
+  }
   if (special && stK > 0 && S.prog(stK) >= 1 - 1e-9) special.then(v => sendAway(S, k, v));
   k.laneZ = null; k.busy = false;
 }
@@ -4321,18 +4337,26 @@ class World {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey) zoom(Math.exp(e.deltaY * .01)); else zoom(Math.exp(e.deltaY * .0012)) }, { passive: false });
     cv.addEventListener('dblclick', () => zoom(.6));
+    // se déplacer librement, en continu tant que la touche est enfoncée : avancer, reculer, gauche, droite, monter, descendre
+    const MOVE = { arrowup: 'f', z: 'f', w: 'f', arrowdown: 'b', s: 'b', arrowleft: 'l', q: 'l', a: 'l', arrowright: 'r', d: 'r', ' ': 'u', e: 'u', pageup: 'u', shift: 'n', c: 'n', pagedown: 'n' };
+    this.keys = new Set();
     cv.addEventListener('keydown', e => {
-      const k = e.key.toLowerCase(), st = 26; let used = true;
-      if (k === 'arrowleft' || k === 'q' || k === 'a') pan(st, 0); else if (k === 'arrowright' || k === 'd') pan(-st, 0);
-      else if (k === 'arrowup' || k === 'z' || k === 'w') pan(0, st); else if (k === 'arrowdown' || k === 's') pan(0, -st);
-      else if (k === '+' || k === '=') zoom(.85); else if (k === '-') zoom(1.18); else used = false;
-      if (used) e.preventDefault();
+      const k = e.key.toLowerCase(), m = MOVE[k];
+      if (m) { this.keys.add(m); grab(); e.preventDefault() } else if (k === '+' || k === '=') { zoom(.85); e.preventDefault() } else if (k === '-') { zoom(1.18); e.preventDefault() }
     });
+    cv.addEventListener('keyup', e => { const m = MOVE[e.key.toLowerCase()]; if (m) this.keys.delete(m) });
+    cv.addEventListener('blur', () => this.keys.clear());
+    this.grabFree = grab;
     this.zoomBy = zoom;
   }
   clampFree() { const f = this.view.free; if (!f) return; f.x = Math.max(-260, Math.min(260, f.x)); f.z = Math.max(-45, Math.min(110, f.z)) }
   follow() { this.view.free = null; this.onFree && this.onFree(false) }
   updateCam(dt) {
+    if (this.keys && this.keys.size) {
+      const f = this.grabFree(), K = this.keys, sp = Math.max(9, f.dist * .55) * dt, s = Math.sin(f.yaw), c = Math.cos(f.yaw);
+      const fw = (K.has('f') ? 1 : 0) - (K.has('b') ? 1 : 0), rt = (K.has('r') ? 1 : 0) - (K.has('l') ? 1 : 0), upd = (K.has('u') ? 1 : 0) - (K.has('n') ? 1 : 0);
+      f.x += (-s * fw + c * rt) * sp; f.z += (-c * fw - s * rt) * sp; f.y = Math.max(0, Math.min(90, f.y + upd * sp * .8)); this.clampFree();
+    }
     const v = this.view, f = v.free;
     const yaw = f ? f.yaw : v.yaw + Math.sin(this.t * .05) * .12, pitch = f ? f.pitch : v.pitch, dist = f ? f.dist : v.dist;
     const tx = f ? f.x : v.tx, ty = f ? f.y : v.ty, tz = f ? f.z : v.tz, k = 1 - Math.exp(-dt * (f ? 9 : 1.1));
@@ -5856,9 +5880,10 @@ function siteInfo(t, pr) {
 function worldPanel() {
   if (worldEl) return worldEl;
   worldEl = document.createElement('section'); worldEl.className = 'site';
-  worldEl.innerHTML = `<div class="site-wrap"><canvas class="site-scene" role="img" aria-label="Le monde des constructions, qui avancent avec les sous-objectifs des tâches"></canvas><div class="site-run" hidden><span>Travaux en cours · <b></b></span><button data-action="site-skip">Passer</button></div><button class="site-over" data-action="site-over" title="Voir toute la côte">Vue d'ensemble</button><div class="site-cam"><button data-action="site-zoom" data-z="in" aria-label="Zoomer">+</button><button data-action="site-zoom" data-z="out" aria-label="Dézoomer">−</button><button class="site-follow" data-action="site-follow" hidden>Suivre le chantier</button></div></div><div class="site-info"></div><div class="site-grip" role="separator" aria-orientation="horizontal" aria-label="Glisser pour régler la taille de la scène (double-clic : petit / grand)" title="Glisser pour régler la taille · double-clic : petit / grand"></div><div class="site-vgrip" role="separator" aria-orientation="vertical" aria-label="Glisser pour régler la largeur de l'animation (double-clic : moitié de l'écran)" title="Glisser pour régler la largeur · double-clic : moitié de l'écran"></div>`;
+  worldEl.innerHTML = `<div class="site-wrap"><canvas class="site-scene" role="img" aria-label="Le monde des constructions, qui avancent avec les sous-objectifs des tâches"></canvas><div class="site-run" hidden><span>Travaux en cours · <b></b></span><button data-action="site-skip">Passer</button></div><button class="site-over" data-action="site-over" title="Voir toute la côte">Vue d'ensemble</button><div class="site-pad" aria-label="Se déplacer"><button data-move="u" title="Monter (Espace ou E)">⤒</button><button data-move="f" title="Avancer (↑ ou Z)">▲</button><button data-move="n" title="Descendre (Maj ou C)">⤓</button><button data-move="l" title="Gauche (← ou Q)">◀</button><button data-move="b" title="Reculer (↓ ou S)">▼</button><button data-move="r" title="Droite (→ ou D)">▶</button></div><div class="site-cam"><button data-action="site-zoom" data-z="in" aria-label="Zoomer">+</button><button data-action="site-zoom" data-z="out" aria-label="Dézoomer">−</button><button class="site-follow" data-action="site-follow" hidden>Suivre le chantier</button></div></div><div class="site-info"></div><div class="site-grip" role="separator" aria-orientation="horizontal" aria-label="Glisser pour régler la taille de la scène (double-clic : petit / grand)" title="Glisser pour régler la taille · double-clic : petit / grand"></div><div class="site-vgrip" role="separator" aria-orientation="vertical" aria-label="Glisser pour régler la largeur de l'animation (double-clic : moitié de l'écran)" title="Glisser pour régler la largeur · double-clic : moitié de l'écran"></div>`;
   worldSentinel = document.createElement('div');
-  bindGrip(worldEl.querySelector('.site-grip')); bindVGrip(worldEl.querySelector('.site-vgrip')); siteObserve(worldEl.querySelector('.site-wrap'));
+  bindGrip(worldEl.querySelector('.site-grip')); bindVGrip(worldEl.querySelector('.site-vgrip'));
+  worldEl.querySelectorAll('.site-pad [data-move]').forEach(b => { const m = b.dataset.move, on = e => { e.preventDefault(); if (WORLD) { WORLD.keys.add(m); WORLD.grabFree() } }, off = () => WORLD && WORLD.keys.delete(m); b.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, off)) }); siteObserve(worldEl.querySelector('.site-wrap'));
   return worldEl;
 }
 function attachSite() {
