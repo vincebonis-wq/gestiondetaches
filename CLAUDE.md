@@ -37,10 +37,17 @@ L'utilisateur attend un niveau très élevé. Chaque construction doit être **c
 `{ stage, name, desc, n, make: ctx => [objets], mode: 'grow'|'pop'|'rise'|'stake', truck: { type, x, load }, crane, scaf, spots, at, pose, fx }`.
 `n` = nombre de blocs (= une pièce visible chacun), `crane: true` = la grue mobile lève les pièces, `make` reçoit
 `ctx.M` (matériaux), `ctx.add(obj, live)`, `ctx.grp(x, y, z)`. Le moteur génère les étapes, les livraisons, les
-échafaudages, la grue, les visiteurs et l'inauguration. Exemples : `lighthouse` (phare), `observatory` (observatoire).
+échafaudages, la grue, les visiteurs et l'inauguration. Boîte à pièces réutilisables : `PART.stakes / pit / slab / walls / roof / windows / door / sign / benches / lamps / plants / path / bunting`.
+Modèles : travail `bookshop` (librairie), `studio` (studio vidéo) ; loisirs `bandstand` (kiosque à musique), `hanging` (jardin suspendu) ;
+autres : `lighthouse` (phare), `observatory` (observatoire). Préciser `zone: 'work' | 'leisure'`.
+
+## Quartiers
+Rangée côté mer = quartier du travail, rangée d'en face = quartier des loisirs (`zoneOf(projet)`, réglable dans la fiche projet).
+Une nouvelle construction prend une parcelle libre de son quartier. Chaque quartier a ses totems et sa promenade, qui se garnit
+(6 éléments + 4 par construction) : `World.buildZones / updateZones`.
 
 ## Feuille de route
 - Fait : grue mobile (`sp.crane`), visiteurs des constructions finies (`VISITORS`, `visitors`), gabarit `defineKind`,
-  phare et observatoire, démarche naturelle.
+  phare et observatoire, librairie, studio, kiosque, jardin suspendu, quartiers travail/loisirs, démarche naturelle.
 - Idées suivantes : plans lumineux au sol pour la prochaine pièce, cycle jour/nuit réel, sons discrets, bilan de la semaine,
   autres modèles (librairie, studio, salle de concert, école, jardin suspendu).

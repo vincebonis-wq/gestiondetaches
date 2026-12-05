@@ -4152,7 +4152,7 @@ function defineKind(id, cfg) {
 Object.assign(Site3D.prototype, {
   buildTemplate() {
     const cfg = TPL[this.kind], sc = this.scene, k = this.h.k; this.h.bushes.forEach(b => b.visible = false); this.trees.visible = false; this.h.plants.forEach(g => g.visible = false);
-    const M = { gold: STD(0xe0b040, { m: .35, r: .3, e: 0x5a3a00, ei: .2 }), stone: STD(0xcfc6b4, { r: .9 }), white: STD(0xf3efe6, { r: .55 }), dark: STD(0x23272b, { r: .5 }), red: STD(0xb8322c, { r: .55 }), wood: STD(0x9a6a40, { map: this.tx.wood, r: .8 }), glass: new T3.MeshStandardMaterial({ color: 0xbfe3f2, roughness: .1, metalness: .2, transparent: true, opacity: .45, depthWrite: false }), dirt: STD(0x6a4a30, { map: this.tx.dirt, r: 1 }), green: STD(0x5f9a4a, { r: .9 }), silver: STD(0xd5d9dd, { m: .6, r: .25 }) };
+    const M = { gold: STD(0xe0b040, { m: .35, r: .3, e: 0x5a3a00, ei: .2 }), stone: STD(0xcfc6b4, { r: .9 }), white: STD(0xf3efe6, { r: .55 }), dark: STD(0x23272b, { r: .5 }), red: STD(0xb8322c, { r: .55 }), wood: STD(0x9a6a40, { map: this.tx.wood, r: .8 }), glass: new T3.MeshStandardMaterial({ color: 0xbfe3f2, roughness: .1, metalness: .2, transparent: true, opacity: .45, depthWrite: false }), dirt: STD(0x6a4a30, { map: this.tx.dirt, r: 1 }), green: STD(0x5f9a4a, { r: .9 }), silver: STD(0xd5d9dd, { m: .6, r: .25 }), cream: STD(0xf1e6d2, { r: .7 }), roofT: STD(0x5a3a2c, { r: .7 }), studioM: STD(0x1d1e24, { r: .5 }), win: STD(0x9fc3d6, { r: .1, m: .3, e: 0x1a2a3a, ei: .3 }), sandstone: STD(0xd9c39a, { r: .9 }), grass: STD(0x6fa55a, { r: 1 }) };
     const ctx = { M, sc, add: (o, live) => { o.visible = false; sc.add(o); o.traverse(m => { if (m.isMesh) m.castShadow = true }); if (live) k.live.push(o); return o }, grp: (x = 0, y = 0, z = 0) => { const g = new T3.Group(); g.position.set(x, y, z); return g }, color: c => STD(c, { r: .6 }) };
     k.live = []; k.parts = cfg.parts.map(p => ({ p, objs: [].concat(p.make(ctx)) })); k.ft = 0; k.busy = false;
     k.home = cfg.home || [[14.6, 12], [15.6, 11.2], [13.6, 11.4], [16, 12.6]];
@@ -4230,6 +4230,131 @@ defineKind('observatory', { label: 'Observatoire', the: 'l\'observatoire', sign:
   tick: (k, t) => { const D = k.parts.find(x => x.p.stage === 8)?.objs[0], open = k.parts.find(x => x.p.stage === 19)?.objs[0]; if (D && D.visible && open && open.visible) D.rotation.y = Math.sin(t * .1) * .4; const S20 = k.parts.find(x => x.p.stage === 20)?.objs[0]; if (S20 && S20.visible) S20.rotation.y = t * .05 }
 });
 
+/* ----- Boîte à pièces du gabarit : les éléments qu'on retrouve d'une construction à l'autre (à combiner, à personnaliser) ----- */
+const textPanel = (text, bg = '#141418', fg = '#f2cf73', w = 1024, h = 160) => { const t = tex(w, h, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(8, 8, W - 16, H - 16); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(H * .48)}px Georgia,serif`; g.fillText(text, W / 2, H / 2 + 3) }); const m = STD(0xffffff, { map: t, r: .5, e: 0xffffff, ei: .2 }); m.emissiveMap = t; return m };
+const PART = {
+  stakes: (stage, cx, cz, w, d) => ({ stage, name: 'Le tracé', n: 4, mode: 'stake', pose: 'hammer', at: [cx, .5, cz], spread: Math.max(w, d) / 2 + 1, make: c => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([x, z]) => c.add(AT(CY(.06, .06, 1, c.M.wood, 6), cx + x, .5, cz + z))) }),
+  pit: (stage, cx, cz, w, d) => ({ stage, name: 'Les fondations', n: 3, truck: { type: 'dump', x: 7 }, pose: 'dig', fx: 'dirt', at: [cx, .2, cz], spread: Math.max(w, d) / 2 + .8, make: c => [c.add(AT(BX(w + .6, .06, d + .6, c.M.dirt), cx, .03, cz))], until: stage + 1 }),
+  slab: (stage, cx, cz, w, d, mat = 'stone', h = .4) => ({ stage, name: 'La dalle', n: 4, truck: { type: 'mixer', x: 7 }, pose: 'kneel', at: [cx, .3, cz], spread: Math.max(w, d) / 2 + .8, make: c => [c.add(AT(BX(w, h, d, c.M[mat]), cx, h / 2, cz))] }),
+  // quatre murs (une ouverture en façade si `door` est donné) ; une course de blocs par dépôt
+  walls: (stage, name, cx, cz, w, d, y0, h, mat, opts = {}) => ({ stage, name, n: opts.n || 6, truck: { type: 'flatbed', x: 7, load: opts.load || 'blocks' }, pose: 'hammer', at: [cx, y0 + h / 2, cz], spread: Math.max(w, d) / 2 + 1.2, scaf: opts.scaf, spots: opts.spots,
+    make: c => { const g = c.grp(cx, y0, cz), M = typeof mat === 'string' ? c.M[mat] : mat, dw = opts.door || 0; BX(w, h, .3, M, 0, h / 2, -d / 2 + .15, g); [-1, 1].forEach(sd => BX(.3, h, d, M, sd * (w / 2 - .15), h / 2, 0, g));
+      if (dw) { const side = (w - dw) / 2; [-1, 1].forEach(sd => BX(side, h, .3, M, sd * (dw / 2 + side / 2), h / 2, d / 2 - .15, g)); if (opts.lintel !== false) BX(dw, h * .25, .3, M, 0, h * .875, d / 2 - .15, g) } else BX(w, h, .3, M, 0, h / 2, d / 2 - .15, g);
+      return [c.add(g)] } }),
+  roof: (stage, name, cx, cz, w, d, y, kind, mat, opts = {}) => ({ stage, name, n: opts.n || 4, truck: { type: 'flatbed', x: 7, load: opts.load || 'panels' }, crane: opts.crane ?? true, at: [cx, y + 1, cz], spots: opts.spots, mode: opts.mode,
+    make: c => { const g = c.grp(cx, y, cz), M = typeof mat === 'string' ? c.M[mat] : mat;
+      if (kind === 'flat') { BX(w + .4, .3, d + .4, M, 0, .15, 0, g); BX(w + .6, .12, d + .6, c.M.white, 0, .36, 0, g) }
+      else if (kind === 'gable') { const sh = new T3.Shape(); sh.moveTo(-w / 2 - .3, 0); sh.lineTo(0, opts.h || 2.2); sh.lineTo(w / 2 + .3, 0); sh.lineTo(-w / 2 - .3, 0); const ge = new T3.ExtrudeGeometry(sh, { depth: d + .6, bevelEnabled: false }); ge.translate(0, 0, -(d + .6) / 2); g.add(MS(ge, M)) }
+      else if (kind === 'pyramid') { const r = MS(new T3.CylinderGeometry(0, Math.max(w, d) * .75, opts.h || 2.4, 4, 1), M); r.rotation.y = Math.PI / 4; r.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d)); r.position.y = (opts.h || 2.4) / 2; g.add(r) }
+      else if (kind === 'dome') { g.add(MS(new T3.SphereGeometry(Math.min(w, d) / 2, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), M)) }
+      return [c.add(g)] } }),
+  windows: (stage, name, list, opts = {}) => ({ stage, name, n: list.length, truck: { type: 'flatbed', x: 7, load: 'panels' }, pose: 'reach', mode: 'pop', at: opts.at || [list[0][0], list[0][1], list[0][2]], spots: opts.spots,
+    make: c => list.map(([x, y, z, ry = 0, w = 1.4, h = 1.6]) => { const g = c.grp(x, y, z); g.rotation.y = ry; BX(w + .16, h + .16, .1, c.M.white, 0, 0, 0, g); BX(w, h, .06, c.M.win, 0, 0, .04, g); BX(.06, h, .08, c.M.white, 0, 0, .06, g); return c.add(g) }) }),
+  door: (stage, name, x, y, z, ry = 0, color = 0x6e3b22, opts = {}) => ({ stage, name, n: 2, truck: { type: 'flatbed', x: 7, load: 'boards' }, pose: 'reach', mode: 'pop', at: [x, y + 1, z], spots: opts.spots,
+    make: c => { const g = c.grp(x, y, z); g.rotation.y = ry; BX(1.5, 2.5, .1, c.color(color), 0, 1.25, 0, g); BX(1.7, .14, .16, c.M.gold, 0, 2.55, 0, g); g.add(AT(MS(new T3.SphereGeometry(.06, 8, 6), c.M.gold), .5, 1.2, .08)); return [c.add(g)] } }),
+  sign: (stage, name, text, x, y, z, ry = 0, opts = {}) => ({ stage, name, n: 2, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: opts.crane, pose: 'reach', mode: 'pop', at: [x, y, z], spots: opts.spots,
+    make: c => { const g = c.grp(x, y, z); g.rotation.y = ry; const w = opts.w || 5; BX(w, w * .16, .14, textPanel(text, opts.bg, opts.fg), 0, 0, 0, g); return [c.add(g, true)] } }),
+  benches: (stage, name, list) => ({ stage, name, n: list.length, truck: { type: 'flatbed', x: 7, load: 'boards' }, pose: 'hammer', mode: 'pop', at: [list[0][0], .5, list[0][1]],
+    make: c => list.map(([x, z, ry = 0]) => { const g = c.grp(x, 0, z); g.rotation.y = ry; BX(1.8, .1, .5, c.M.wood, 0, .48, 0, g); BX(1.8, .45, .08, c.M.wood, 0, .78, -.22, g); [-.75, .75].forEach(a => BX(.08, .45, .45, c.M.dark, a, .23, 0, g)); return c.add(g) }) }),
+  lamps: (stage, name, list) => ({ stage, name, n: list.length, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [list[0][0], 1.5, list[0][1]],
+    make: c => list.map(([x, z]) => { const g = c.grp(x, 0, z); g.add(AT(CY(.06, .09, 3.2, c.M.dark, 8), 0, 1.6, 0)); g.add(AT(MS(new T3.SphereGeometry(.22, 12, 8), STD(0xfff2c8, { e: 0xffd890, ei: .9 })), 0, 3.3, 0)); return c.add(g) }) }),
+  plants: (stage, name, list, opts = {}) => ({ stage, name, n: list.length, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'kneel', mode: 'pop', at: [list[0][0], .4, list[0][1]],
+    make: c => list.map(([x, z, s = 1], i) => { const g = c.grp(x, 0, z); if (opts.pot !== false) g.add(AT(CY(.45 * s, .35 * s, .6 * s, c.color(opts.potColor || 0xb8743e), 12), 0, .3 * s, 0)); g.add(AT(MS(blobGeo(.6 * s, { detail: 1, amp: .3, dark: 0x3f6f3a, light: 0x8fc06a, seed: i + x }), Object.assign(STD(0xffffff, { r: .9 }), { vertexColors: true })), 0, (opts.pot !== false ? .8 : .4) * s, 0)); if (opts.flowers) for (let j = 0; j < 5; j++) g.add(AT(MS(new T3.SphereGeometry(.09 * s, 6, 5), c.color(opts.flowers[j % opts.flowers.length])), Math.cos(j * 1.3) * .45 * s, (opts.pot !== false ? 1.1 : .7) * s, Math.sin(j * 1.3) * .45 * s)); return c.add(g) }) }),
+  path: (stage, name, x, z0, z1, w = 2, mat = 'stone') => ({ stage, name, n: 6, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', mode: 'pop', at: [x, .1, (z0 + z1) / 2],
+    make: c => Array.from({ length: 6 }, (_, i) => c.add(AT(BX(w, .08, Math.abs(z1 - z0) / 6 - .1, c.M[mat]), x, .04, z0 + (i + .5) * (z1 - z0) / 6))) }),
+  bunting: (stage, x0, x1, y, z) => ({ stage: stage, name: 'L\'inauguration', n: 1, mode: 'pop', at: [(x0 + x1) / 2, y, z],
+    make: c => { const g = c.grp(0, 0, 0), cols = [0xb8322c, 0xf3efe6, 0x2a72c4, 0xe0b040]; for (let i = 0; i < 16; i++) { const t = i / 15; g.add(AT(BX(.3, .4, .02, STD(cols[i % 4], { r: .7 })), lerp(x0, x1, t), y - Math.sin(t * Math.PI) * .6, z)) } return [c.add(g)] } })
+};
+
+// ── TRAVAIL · Librairie-maison d'édition : vitrine, étagères, auvent, café sur le trottoir
+defineKind('bookshop', { label: 'Librairie', the: 'la librairie', sign: 'LIBRAIRIE', signBg: '#6e1420', zone: 'work', intro: ['Le terrain', 'Une parcelle attend sa librairie'],
+  visitors: () => [0, 1, 2].map(i => ({ path: [[4 + i, 17], [1.5, 13.6], [(i - 1) * .6, 2.6]], enter: true, delay: i * 4 })),
+  parts: [PART.stakes(1, 0, -3, 12, 9), PART.pit(2, 0, -3, 12, 9), PART.slab(3, 0, -3, 12.4, 9.4),
+    PART.walls(4, 'Le rez-de-chaussée', 0, -3, 12, 9, .4, 3.6, 'cream', { door: 7, lintel: false }), PART.walls(5, 'L\'étage', 0, -3, 12, 9, 4, 3.2, 'cream', { scaf: [{ x: 0, z: 2.6, w: 12, H: 4.4, lv: 1 }], spots: [{ sc: 0, lx: -3, lv: 1, pose: 'hammer', f: [-3, 1.5] }, { sc: 0, lx: 3, lv: 1, pose: 'hammer', f: [3, 1.5] }, [8, 0, 'reach', 6, -3]] }),
+    { stage: 6, name: 'La corniche', n: 4, truck: { type: 'flatbed', x: 7, load: 'boards' }, crane: true, at: [0, 7.4, -3], spots: [[7.5, 2, 'reach', 0, -3], [-7.5, 2, 'reach', 0, -3]], make: c => [c.add(AT(BX(12.8, .4, 9.8, c.M.dark), 0, 7.4, -3))] },
+    PART.roof(7, 'Le toit', 0, -3, 12, 9, 7.6, 'gable', 'roofT', { spots: [[7.5, 2, 'reach', 0, -3], [-7.5, 2, 'reach', 0, -3]] }),
+    { stage: 8, name: 'La vitrine', n: 3, truck: { type: 'flatbed', x: 7, load: 'panels' }, pose: 'reach', mode: 'pop', at: [0, 2, 1.5], make: c => [-2.4, 0, 2.4].map(x => c.add(AT(BX(2.2, 2.6, .08, c.M.win), x, 1.8, 1.45))) },
+    PART.door(9, 'La porte', 0, .4, 1.5, 0, 0x6e1420, {}),
+    PART.sign(10, 'L\'enseigne', 'LIBRAIRIE', 0, 3.75, 1.58, 0, { w: 6.5, bg: '#6e1420', fg: '#f2cf73' }),
+    { stage: 11, name: 'Les étagères', n: 4, truck: { type: 'flatbed', x: 7, load: 'books' }, pose: 'reach', mode: 'pop', at: [0, 1.6, -1], make: c => { const bt = tex(256, 128, (g, w, h) => { g.fillStyle = '#3a2618'; g.fillRect(0, 0, w, h); for (let r = 0; r < 3; r++) for (let x = 4; x < w - 6;) { const bw = 5 + Math.random() * 7; g.fillStyle = ['#7a2a2a', '#2a4a6a', '#c8a050', '#3a6a4a', '#5a3a6a', '#e8dcc0'][(Math.random() * 6) | 0]; g.fillRect(x, r * 42 + 6, bw, 34); x += bw + 1 } }), m = STD(0xffffff, { map: bt, r: .8 }); return [-4.2, -1.4, 1.4, 4.2].map(x => c.add(AT(BX(2.4, 2.6, .5, m), x, 1.7, -6.9))) } },
+    { stage: 12, name: 'L\'auvent', n: 2, truck: { type: 'flatbed', x: 7, load: 'panels' }, pose: 'reach', mode: 'pop', at: [0, 3.3, 2.2], make: c => { const st = tex(256, 64, (g, w, h) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#f3ead8' : '#6e1420'; g.fillRect(i * 16, 0, 16, h) } }); const a = BX(7.6, .06, 1.6, STD(0xffffff, { map: st, r: .8 }), 0, 3.25, 2.3); a.rotation.x = .25; return [c.add(a)] } },
+    { stage: 13, name: 'Les bacs à livres', n: 3, truck: { type: 'flatbed', x: 7, load: 'books' }, pose: 'kneel', mode: 'pop', at: [-4.5, .6, 3], make: c => [-5.4, -3.6, 3.8].map(x => { const g = c.grp(x, 0, 2.9); BX(1.4, .7, .7, c.M.wood, 0, .55, 0, g); for (let i = 0; i < 6; i++) BX(.12, .32, .5, STD([0x7a2a2a, 0x2a4a6a, 0xc8a050, 0x3a6a4a][i % 4], { r: .7 }), -.5 + i * .2, 1.05, 0, g); return c.add(g) }) },
+    { stage: 14, name: 'La terrasse du café', n: 3, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [6, .6, 5], make: c => [[5, 5], [7.4, 5.4], [6.2, 7.4]].map(([x, z]) => { const g = c.grp(x, 0, z); g.add(AT(CY(.45, .45, .05, c.M.white, 16), 0, .75, 0)); g.add(AT(CY(.04, .04, .75, c.M.dark, 6), 0, .37, 0)); [-1, 1].forEach(sd => BX(.4, .45, .4, c.color(0x2f4a6e), sd * .7, .22, 0, g)); return c.add(g) }) },
+    { stage: 15, name: 'Les parasols', n: 2, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [6, 2, 6], make: c => [[5, 5], [7.4, 6.5]].map(([x, z]) => { const g = c.grp(x, 0, z); g.add(AT(CY(.03, .03, 2.4, c.M.dark, 6), 0, 1.2, 0)); g.add(AT(MS(new T3.ConeGeometry(1.4, .5, 10), c.color(0xf3ead8)), 0, 2.5, 0)); return c.add(g) }) },
+    PART.plants(16, 'Les jardinières', [[-6.4, 1.8], [6.4, 1.8], [-6.4, 4.6], [-2.6, 6]], { flowers: [0xd8402c, 0xf2c94c, 0xf3efe6] }),
+    PART.lamps(17, 'Les réverbères', [[-7.5, 8], [7.5, 9.5]]),
+    PART.benches(18, 'Les bancs de lecture', [[-4, 8.5], [-1, 10]]),
+    { stage: 19, name: 'Les lumières', n: 2, at: [0, 2, 1.5], fx: 'gold', spots: [[2, 4, 'reach', 0, 1.5]], mode: 'pop', make: c => [-2.4, 2.4].map(x => c.add(AT(BX(2.1, 2.5, .02, STD(0xfff0c8, { e: 0xffd890, ei: .5, r: .3 })), x, 1.8, 1.4), true)) },
+    PART.bunting(20, -6, 6, 6.6, 1.8)] });
+
+// ── TRAVAIL · Studio vidéo : boîte noire, néon, lampe « ON AIR », antennes, régie
+defineKind('studio', { label: 'Studio vidéo', the: 'le studio', sign: 'STUDIO', signBg: '#141418', zone: 'work', intro: ['Le terrain', 'Une parcelle attend son studio de tournage'],
+  visitors: () => [0, 1].map(i => ({ path: [[5 + i, 17], [2, 13.6], [0, 2.4]], enter: true, delay: i * 5 })),
+  parts: [PART.stakes(1, 0, -3, 13, 10), PART.pit(2, 0, -3, 13, 10), PART.slab(3, 0, -3, 13.4, 10.4, 'dark'),
+    PART.walls(4, 'Les murs du plateau', 0, -3, 13, 10, .4, 3, 'studioM', { door: 4, lintel: false }), PART.walls(5, 'La hauteur sous plafond', 0, -3, 13, 10, 3.4, 3, 'studioM', { scaf: [{ x: 0, z: 2.9, w: 13, H: 3.6, lv: 1 }], spots: [{ sc: 0, lx: -3.5, lv: 1, pose: 'hammer', f: [-3.5, 2] }, { sc: 0, lx: 3.5, lv: 1, pose: 'hammer', f: [3.5, 2] }, [8.5, 0, 'reach', 6.5, -3]] }),
+    PART.roof(6, 'Le toit', 0, -3, 13, 10, 6.4, 'flat', 'dark', { spots: [[8.5, 2, 'reach', 0, -3], [-8.5, 2, 'reach', 0, -3]] }),
+    { stage: 7, name: 'La porte acoustique', n: 2, truck: { type: 'flatbed', x: 7, load: 'panels' }, pose: 'reach', mode: 'pop', at: [0, 1.6, 2], make: c => [c.add(AT(BX(3.6, 2.8, .14, c.M.silver), 0, 1.8, 1.95)), c.add(AT(BX(3.8, .12, .2, c.M.dark), 0, 3.25, 2))] },
+    PART.sign(8, 'Le néon', 'STUDIO', 0, 5, 2.05, 0, { w: 6, bg: '#0b0b10', fg: '#ff5aa8' }),
+    { stage: 9, name: 'La lampe « ON AIR »', n: 1, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [3, 3.8, 2.1], make: c => [c.add(AT(BX(1.6, .5, .12, textPanel('ON AIR', '#3a0a0a', '#ff3b3b', 512, 160)), 3, 3.7, 2.08), true)] },
+    { stage: 10, name: 'Les antennes', n: 3, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, at: [-3, 8, -5], spots: [[8.5, 2, 'reach', 0, -3]], mode: 'pop', make: c => [c.add(AT(CY(.05, .05, 3.5, c.M.silver, 6), -4.5, 8.4, -6)), (() => { const g = c.grp(-1.5, 6.9, -5); g.add(AT(MS(new T3.SphereGeometry(1.1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), c.M.white), 0, .9, 0).rotateX(-.7)); g.add(AT(CY(.08, .1, .8, c.M.dark, 6), 0, .4, 0)); return c.add(g) })(), c.add(AT(CY(.04, .04, 2.4, c.M.silver, 6), 4, 7.9, -6.5))] },
+    { stage: 11, name: 'La régie', n: 4, truck: { type: 'flatbed', x: 7, load: 'blocks' }, pose: 'hammer', at: [9.5, 1.5, -3], make: c => { const g = c.grp(9.8, 0, -3); BX(4, 3, 5, c.M.cream, 0, 1.5, 0, g); BX(4.4, .25, 5.4, c.M.dark, 0, 3.1, 0, g); return [c.add(g)] } },
+    PART.windows(12, 'La vitre de la régie', [[7.75, 1.9, -3, -Math.PI / 2, 2.6, 1.2]], { at: [7.8, 1.9, -3] }),
+    { stage: 13, name: 'Le groupe électrogène', n: 2, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'kneel', mode: 'pop', at: [-9.5, .8, -6], make: c => [c.add(AT(BX(2.4, 1.4, 1.3, c.color(0x3d6a4a)), -9.8, .7, -6.5)), c.add(AT(CY(.12, .12, 1.2, c.M.dark, 8), -10.6, 1.9, -6.5))] },
+    { stage: 14, name: 'Les projecteurs', n: 3, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [-5, 1.5, 5], make: c => [[-6, 4.5], [-4, 5.8], [6, 4.5]].map(([x, z]) => { const g = c.grp(x, 0, z); [-1, 0, 1].forEach(a => g.add(AT(CY(.03, .03, 1.8, c.M.dark, 4), Math.cos(a * 2.1) * .35, .9, Math.sin(a * 2.1) * .35))); g.add(AT(BX(.6, .45, .5, c.M.dark), 0, 1.9, 0)); g.add(AT(MS(new T3.CircleGeometry(.2, 12), STD(0xfff2c8, { e: 0xffe08a, ei: .8 })), 0, 1.9, .26)); return c.add(g) }) },
+    { stage: 15, name: 'Le fourgon de tournage', n: 1, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [-8, 1, 6], make: c => { const g = c.grp(-9, 0, 8); BX(5, 2.2, 2.1, c.M.white, 0, 1.4, 0, g); BX(1.3, 1.4, 2, c.M.white, -3, 1, 0, g); BX(5.1, .25, 2.15, c.color(0x6e1420), 0, 1.6, 0, g); [-1.8, 1.6].forEach(x => [-1, 1].forEach(sd => g.add(AT(CY(.38, .38, .3, c.M.dark, 12).rotateX(Math.PI / 2), x, .38, sd * 1)))); g.rotation.y = Math.PI / 2; return [c.add(g)] } },
+    PART.path(16, 'L\'allée', 0, 2.4, 14, 2.4, 'dark'),
+    PART.plants(17, 'Les bambous', [[-7.6, 2], [7.6, 2], [-7.6, 0]], { pot: true, potColor: 0x23272b }),
+    PART.lamps(18, 'Les réverbères', [[-3, 10], [3, 12]]),
+    { stage: 19, name: 'Les lumières de tournage', n: 2, at: [0, 3, 2], fx: 'gold', spots: [[2.5, 4, 'reach', 0, 2]], mode: 'pop', make: c => [c.add(AT(BX(12.6, .1, .1, STD(0xff5aa8, { e: 0xff5aa8, ei: 1.2 })), 0, 6.3, 2.05), true), c.add(AT(BX(.1, 5.8, .1, STD(0xff5aa8, { e: 0xff5aa8, ei: 1.2 })), -6.45, 3.4, 2.05), true)] },
+    PART.bunting(20, -6.5, 6.5, 6.9, 2.4)],
+  tick: (k, t) => { const L = k.parts.find(x => x.p.stage === 9)?.objs[0]; if (L && L.visible) L.children[0] && (L.material ? 0 : 0); const o = k.parts.find(x => x.p.stage === 9)?.objs[0]; if (o && o.visible && o.material) o.material.emissiveIntensity = .4 + (Math.sin(t * 3) > 0 ? .8 : 0) } });
+
+// ── LOISIRS · Kiosque à musique : octogone, colonnes fines, toit en pagode, guirlandes, musiciens
+defineKind('bandstand', { label: 'Kiosque à musique', the: 'le kiosque', sign: 'KIOSQUE', signBg: '#2f5e4e', zone: 'leisure', intro: ['Le terrain', 'Une parcelle attend son kiosque à musique'],
+  visitors: () => [0, 1, 2, 3].map(i => ({ path: [[4 + i, 17], [(i - 1.5) * 2, 13.6], [(i - 1.5) * 2.2, 4.5]], pose: 'reach', face: [0, -3], delay: i * 3 })),
+  parts: [PART.stakes(1, 0, -3, 10, 10), PART.pit(2, 0, -3, 10, 10),
+    { stage: 3, name: 'Le socle octogonal', n: 4, truck: { type: 'mixer', x: 7 }, pose: 'kneel', at: [0, .6, -3], spread: 6, make: c => [c.add(AT(CY(5, 5.2, 1.2, c.M.stone, 8), 0, .6, -3))] },
+    { stage: 4, name: 'Les marches', n: 4, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [0, .4, 2.6], make: c => [0, 1, 2].map(i => c.add(AT(BX(3, .4 * (3 - i), .5, c.M.stone), 0, .2 * (3 - i), 2.4 + i * .5))) },
+    { stage: 5, name: 'Le plancher', n: 4, truck: { type: 'flatbed', x: 7, load: 'boards' }, pose: 'kneel', at: [0, 1.25, -3], spread: 6, make: c => [c.add(AT(CY(4.8, 4.8, .1, c.M.wood, 8), 0, 1.25, -3))] },
+    { stage: 6, name: 'Les colonnes', n: 8, truck: { type: 'flatbed', x: 7, load: 'gold' }, pose: 'reach', at: [0, 3, -3], spread: 6, make: c => Array.from({ length: 8 }, (_, i) => { const a = (i + .5) / 8 * Math.PI * 2; return c.add(AT(CY(.12, .14, 3.6, c.color(0x2f5e4e), 10), Math.cos(a) * 4.4, 3.1, -3 + Math.sin(a) * 4.4)) }) },
+    { stage: 7, name: 'La balustrade', n: 8, truck: { type: 'flatbed', x: 7, load: 'gold' }, pose: 'kneel', mode: 'pop', at: [0, 1.8, -3], spread: 6, make: c => Array.from({ length: 7 }, (_, i) => { const a0 = (i + .5) / 8 * Math.PI * 2 + Math.PI / 8, g = c.grp(Math.cos(a0) * 4.4, 1.3, -3 + Math.sin(a0) * 4.4); g.rotation.y = -a0 + Math.PI / 2; BX(3.3, .08, .08, c.M.gold, 0, .9, 0, g); for (let j = -2; j <= 2; j++) BX(.05, .9, .05, c.M.gold, j * .6, .45, 0, g); return c.add(g) }) },
+    { stage: 8, name: 'La ceinture du toit', n: 4, truck: { type: 'flatbed', x: 7, load: 'boards' }, crane: true, at: [0, 5, -3], spots: [[6.5, 1, 'reach', 0, -3], [-6.5, 1, 'reach', 0, -3]], make: c => [c.add(AT(CY(4.9, 4.9, .45, c.color(0x2f5e4e), 8), 0, 5.1, -3))] },
+    { stage: 9, name: 'Le toit en pagode', n: 4, truck: { type: 'flatbed', x: 7, load: 'panels' }, crane: true, at: [0, 6.4, -3], spots: [[6.5, 1, 'reach', 0, -3]], make: c => { const g = c.grp(0, 5.3, -3); g.add(AT(MS(new T3.ConeGeometry(5.6, 1.6, 8), c.color(0xb8322c)), 0, .8, 0)); g.add(AT(MS(new T3.ConeGeometry(3, 1.8, 8), c.color(0xb8322c)), 0, 2.2, 0)); return [c.add(g)] } },
+    { stage: 10, name: 'Le lanternon', n: 2, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, at: [0, 8.6, -3], spots: [[6.5, 1, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 8.2, -3); g.add(AT(CY(.6, .6, .8, c.M.gold, 8), 0, .4, 0)); g.add(AT(MS(new T3.ConeGeometry(.7, 1, 8), c.color(0xb8322c)), 0, 1.3, 0)); g.add(AT(MS(new T3.SphereGeometry(.15, 8, 6), c.M.gold), 0, 1.9, 0)); return [c.add(g)] } },
+    { stage: 11, name: 'Les guirlandes', n: 8, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [0, 4.8, -3], spread: 6, make: c => Array.from({ length: 8 }, (_, i) => { const a = (i + .5) / 8 * Math.PI * 2; return c.add(AT(MS(new T3.SphereGeometry(.12, 8, 6), STD([0xffd36a, 0xff8a5a, 0x8ad0ff][i % 3], { e: [0xffd36a, 0xff8a5a, 0x8ad0ff][i % 3], ei: 1 })), Math.cos(a) * 4.9, 4.75, -3 + Math.sin(a) * 4.9), true) }) },
+    { stage: 12, name: 'Le piano', n: 2, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [-1.5, 1.9, -4], make: c => { const g = c.grp(-1.6, 1.3, -4.4); BX(1.8, 1.1, .7, c.M.dark, 0, .55, 0, g); BX(1.7, .06, .3, c.M.white, 0, .78, .45, g); return [c.add(g)] } },
+    { stage: 13, name: 'Les pupitres', n: 4, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [1.5, 1.9, -3], make: c => [[1, -1.6], [2.4, -2.6], [1.6, -4.2], [-.2, -1.4]].map(([x, z]) => { const g = c.grp(x, 1.3, z); g.add(AT(CY(.02, .02, 1.1, c.M.dark, 4), 0, .55, 0)); const t = BX(.5, .35, .03, c.M.dark, 0, 1.15, 0, g); t.rotation.x = -.4; return c.add(g) }) },
+    PART.path(14, 'L\'allée', 0, 4.2, 14, 2.6),
+    PART.benches(15, 'Les bancs en cercle', [[-6.5, 4, .6], [6.5, 4, -.6], [-8, 0, 1.3], [8, 0, -1.3]]),
+    PART.plants(16, 'Les massifs fleuris', [[-9, -6], [9, -6], [-10, 6], [10, 6]], { pot: false, flowers: [0xd8402c, 0xf2c94c, 0xb05aa8, 0xf3efe6] }),
+    PART.lamps(17, 'Les réverbères', [[-3.2, 7], [3.2, 7], [-3.2, 11], [3.2, 11]]),
+    { stage: 18, name: 'Les musiciens', n: 1, at: [0, 2, -3], fx: 'gold', spots: [[6.5, 1, 'reach', 0, -3]], mode: 'pop', make: c => [c.grp(0, 0, 0)], live: true },
+    { stage: 19, name: 'La musique', n: 1, at: [0, 6, -3], fx: 'gold', spots: [[6.5, 1, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 0, -3); for (let i = 0; i < 6; i++) { const n = tex(64, 64, (x, w, h) => { x.fillStyle = '#f2cf73'; x.font = '700 50px serif'; x.textAlign = 'center'; x.fillText(i % 2 ? '♪' : '♫', 32, 50) }); const s = new T3.Sprite(new T3.SpriteMaterial({ map: n, transparent: true })); s.scale.set(.7, .7, .7); s.userData.i = i; g.add(s) } return [c.add(g, true)] } },
+    PART.bunting(20, -6, 6, 6.2, 2)],
+  build: (c, k) => { k.musicians = [0x2a4a6a, 0x7a2a2a, 0x3a6a4a].map((col, i) => { const w = makeWorker({ civil: true, vest: col, shirt: col }); w.x = [-1.6, 1.6, 1.4][i]; w.z = [-3.6, -2.4, -4.4][i] - 0; w.y = 1.3; w.pose = 'reach'; w.tyaw = w.yaw = Math.atan2(-w.x, 3 - w.z); w.g.visible = false; c.sc.add(w.g); k.noBake.push(w.g); return w }) },
+  sync: (k, P) => { k.musicians.forEach(w => { w.g.visible = P(18) > 0 }) },
+  tick: (k, t, dt, S) => { k.musicians.forEach((w, i) => { if (!w.g.visible) return; w.pose = Math.sin(t * 2 + i) > 0 ? 'reach' : 'hammer'; w.update(dt, S) }); const N = k.parts.find(x => x.p.stage === 19)?.objs[0]; if (N && N.visible) N.children.forEach(s => { const u = ((t * .35 + s.userData.i / 6) % 1); s.position.set(Math.cos(s.userData.i * 1.1 + t * .3) * 2.2 * u, 3 + u * 6, Math.sin(s.userData.i * 1.1 + t * .3) * 2.2 * u); s.material.opacity = 1 - u }) } });
+
+// ── LOISIRS · Jardin suspendu : terrasses en gradins, cascades, arbres, pergola
+defineKind('hanging', { label: 'Jardin suspendu', the: 'le jardin', sign: 'JARDIN', signBg: '#3a6a4a', zone: 'leisure', intro: ['Le terrain', 'Une parcelle attend ses jardins suspendus'],
+  visitors: () => [0, 1, 2].map(i => ({ path: [[4 + i, 17], [3.5, 13.6], [3.5 - i * 2, 5.6]], pose: 'reach', face: [0, -4], delay: i * 4 })),
+  parts: [PART.stakes(1, 0, -4, 14, 11), PART.pit(2, 0, -4, 14, 11),
+    ...[0, 1, 2].map(i => ({ stage: 3 + i, name: `La terrasse ${i + 1}`, n: 6, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: i ? 'reach' : 'hammer', at: [0, 1 + i * 2, -4 - i * 1.5], spread: 7 - i, make: c => [c.add(AT(BX(14 - i * 3.6, 2, 11 - i * 3, c.M.sandstone), 0, 1 + i * 2, -4 - i * 1.2))] })),
+    { stage: 6, name: 'Les escaliers', n: 4, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [0, 1, 2], make: c => Array.from({ length: 6 }, (_, i) => c.add(AT(BX(2, .34, .5, c.M.stone), 0, .17 + i * .34, 1.9 - i * .5))) },
+    ...[0, 1, 2].map(i => ({ stage: 7 + i, name: `La terre du jardin (${i + 1}/3)`, n: 4, truck: { type: 'dump', x: 7 }, pose: 'dig', fx: 'dirt', at: [0, 2 + i * 2, -4 - i * 1.5], spread: 7 - i, make: c => [c.add(AT(BX(13.4 - i * 3.6, .2, 10.4 - i * 3, c.M.grass), 0, 2.1 + i * 2, -4 - i * 1.2))] })),
+    { stage: 10, name: 'Les bassins', n: 3, truck: { type: 'tanker', x: 7, hose: [5, -1, 1.4] }, pose: 'kneel', fx: 'water', at: [5, 2.3, -1], make: c => [[5, 2.25, -1], [3.2, 4.25, -3.5], [1.8, 6.25, -5.6]].map(([x, y, z]) => c.add(AT(CY(1.1, 1.1, .1, STD(0x5fc0d8, { r: .15, m: .1, e: 0x2a7a9a, ei: .25 }), 20), x, y, z))) },
+    { stage: 11, name: 'Les cascades', n: 3, at: [3.5, 3.5, -2.5], fx: 'water', spots: [[7, 1, 'reach', 4, -2]], mode: 'pop', make: c => [[4.1, 3.2, -2.2, 2.2], [2.5, 5.2, -4.5, 2.2], [1, 7.2, -6.4, 2]].map(([x, y, z, h]) => c.add(AT(BX(.7, h, .08, new T3.MeshStandardMaterial({ color: 0x8fd6ee, transparent: true, opacity: .7, roughness: .1 })), x, y - h / 2, z), true)) },
+    PART.plants(12, 'Les arbustes du bas', [[-6, 0], [-3.5, .6], [3, .8], [-6, -4]], { pot: false, flowers: [0xd8402c, 0xf3efe6] }),
+    { stage: 13, name: 'Les arbres en hauteur', n: 3, truck: { type: 'flatbed', x: 7, load: 'crates' }, crane: true, at: [-2, 6, -6], spots: [[8, 1, 'reach', 0, -4]], mode: 'pop', make: c => [[-3, 4.2, -5.2, 1.1], [3.8, 4.2, -5.4, 1], [-1.4, 6.2, -7.2, 1.2]].map(([x, y, z, s]) => { const t = makeTree('olive', 0, 0, s); t.position.set(x, y, z); return c.add(t) }) },
+    { stage: 14, name: 'Les plantes retombantes', n: 6, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [0, 3, 1.3], make: c => Array.from({ length: 6 }, (_, i) => { const g = c.grp(-5.5 + i * 2.2, 2 + (i % 3) * 2, 1.65 - (i % 3) * 1.5), lm = STD(0x4f8f42, { r: .9 }), fm = STD(0xb05aa8, { r: .6 }); for (let j = 0; j < 7; j++) { const L = .6 + ((i * 7 + j * 3) % 5) * .22; g.add(AT(CY(.035, .02, L, lm, 5), -.7 + j * .23, -L / 2, Math.sin(j) * .06)); g.add(AT(MS(new T3.SphereGeometry(.09, 6, 5), j % 3 ? lm : fm), -.7 + j * .23, -L, 0)) } return c.add(g) }) },
+    { stage: 15, name: 'La pergola', n: 4, truck: { type: 'flatbed', x: 7, load: 'boards' }, crane: true, at: [0, 7.5, -7.5], spots: [[8, 1, 'reach', 0, -4]], make: c => { const g = c.grp(0, 6.2, -7.4); [-2, 2].forEach(x => [-1.2, 1.2].forEach(z => BX(.18, 2.4, .18, c.M.wood, x, 1.2, z, g))); for (let i = 0; i < 7; i++) BX(4.6, .12, .16, c.M.wood, 0, 2.45, -1.3 + i * .43, g); return [c.add(g)] } },
+    PART.benches(16, 'Les bancs', [[-4.5, 2.6], [4.5, -1.5, Math.PI / 2]]),
+    PART.lamps(17, 'Les lanternes', [[-2, 3.2], [2, 3.2], [-7, -1]]),
+    PART.plants(18, 'Les fleurs', [[-6, 4.5], [6, 4.5], [-2.8, 6], [2.8, 6]], { flowers: [0xb05aa8, 0xf2c94c, 0xd8402c] }),
+    { stage: 19, name: 'Les papillons', n: 1, at: [0, 5, -4], fx: 'gold', spots: [[8, 1, 'reach', 0, -4]], mode: 'pop', make: c => { const g = c.grp(0, 0, -4); for (let i = 0; i < 10; i++) { const b = new T3.Group(); [-1, 1].forEach(sd => { const w = BX(.18, .02, .14, STD([0xf2c94c, 0xff8a5a, 0x8ad0ff, 0xf3efe6][i % 4], { r: .6, e: 0x222222 })); w.position.x = sd * .1; b.add(w) }); b.userData.i = i; g.add(b) } return [c.add(g, true)] } },
+    PART.bunting(20, -7, 7, 3.2, 1.6)],
+  tick: (k, t) => { const B = k.parts.find(x => x.p.stage === 19)?.objs[0]; if (B && B.visible) B.children.forEach(b => { const i = b.userData.i; b.position.set(Math.cos(t * .5 + i) * (3 + i % 3), 3 + Math.sin(t * .7 + i * 2) * 1.5 + i % 4, Math.sin(t * .4 + i * 1.7) * 3); b.children.forEach((w, j) => w.rotation.z = (j ? -1 : 1) * Math.sin(t * 14 + i) * .8) }) } });
+
 /* ===== Le monde : une seule côte, une route, un ciel ; chaque chantier occupe sa parcelle ===== */
 // Abscisses des parcelles le long de la route (la première au centre, les suivantes de part et d'autre)
 // Le quartier : deux rangées de parcelles face à face de part et d'autre de l'avenue (la rangée d'en face est retournée)
@@ -4256,7 +4381,7 @@ class World {
     this.scene = new T3.Scene();
     this.cam = new T3.PerspectiveCamera(30, SW / SH, .5, 1500);
     this.view = { yaw: .78, pitch: .58, dist: 50, tx: 0, ty: 2.6, tz: 3, cyaw: .78, cpitch: .58, cdist: 50, ctx: 0, cty: 2.6, ctz: 3, user: -99 };
-    this.buildSky(); this.buildLand(); this.bakeStatic(); this.buildLife();
+    this.buildSky(); this.buildLand(); this.bakeStatic(); this.buildLife(); this.buildZones();
     // lumières ponctuelles partagées (intérieur, piscine) : posées sur la parcelle affichée
     this.inLights = [new T3.PointLight(0xffc27a, 0, 14, 2), new T3.PointLight(0xffc27a, 0, 14, 2)]; this.poolLight = new T3.PointLight(0x6fe7ff, 0, 10, 2); this.scene.add(...this.inLights, this.poolLight);
     this.frustum = new T3.Frustum(); this._pm = new T3.Matrix4(); this._sph = new T3.Sphere(new T3.Vector3(), 32);
@@ -5517,6 +5642,31 @@ Object.assign(Site3D.prototype, {
     w.moving = false; if (mode === 'climb') w.pose = null;
   }
 });
+/* ----- Les quartiers : le travail côté mer, les loisirs de l'autre côté de l'avenue ; chacun s'anime à mesure de ses constructions ----- */
+const ZONE_NAMES = { work: 'QUARTIER DU TRAVAIL', leisure: 'QUARTIER DES LOISIRS' };
+const zoneOf = p => p?.zone || (/loisir|perso|lecture|vacance|sport|jeu|musique|dune/i.test(p?.name || '') ? 'leisure' : 'work');
+Object.assign(World.prototype, {
+  buildZones() {
+    const sc = this.scene, Z = this.zones = {};
+    [['work', 0, 0x23305a, -1], ['leisure', ROW_B, 0x2f5e4e, 1]].forEach(([id, zr, col, back]) => {
+      const items = [], mk = (g) => { g.visible = false; sc.add(g); items.push(g); return g };
+      // les totems aux entrées du quartier
+      [-1, 1].forEach(sd => { const g = new T3.Group(); g.position.set(sd * (2 * STEP + 19.5), 0, zr); g.add(AT(BX(1.2, 6, 1.2, STD(col, { r: .5 })), 0, 3, 0)); const m = textPanel(ZONE_NAMES[id], '#' + col.toString(16).padStart(6, '0'), '#f6e7b0', 1024, 128); const p = AT(BX(.1, 5.4, 1, m), .66, 3, 0); p.rotation.y = 0; g.add(AT(BX(.08, 1, 5.2, m), 0, 5.4, 0)); sc.add(g); g.visible = false; (Z[id + 'Tot'] ||= []).push(g) });
+      // la promenade derrière les parcelles, qui se garnit au fil des constructions
+      for (let i = 0; i < 24; i++) {
+        const x = -84 + i * 7.3, z = id === 'work' ? -17.2 : ROW_B + 17.2, g = new T3.Group(); g.position.set(x, terrainH(x, z), z);
+        const t = i % 4;
+        if (id === 'work') { if (t === 0) { g.add(AT(CY(.06, .09, 3.4, STD(0x23272b, { r: .5 }), 8), 0, 1.7, 0)); g.add(AT(BX(.7, .14, .3, STD(0xfff2c8, { e: 0xffd890, ei: .8 })), .3, 3.4, 0)) } else if (t === 1) { BX(1.8, .1, .5, STD(0x6b5a48, { r: .8 }), 0, .48, 0, g); BX(1.8, .4, .08, STD(0x6b5a48, { r: .8 }), 0, .76, -.22, g) } else if (t === 2) { g.add(AT(CY(.5, .5, .9, STD(0x9aa0a6, { m: .5, r: .4 }), 12), 0, .45, 0)); g.add(AT(MS(blobGeo(.55, { detail: 1, amp: .2, dark: 0x3f6f3a, light: 0x7fae5a, seed: i }), Object.assign(STD(0xffffff, { r: .9 }), { vertexColors: true })), 0, 1.1, 0)) } else { g.add(AT(CY(.04, .04, 4, STD(0x9aa0a6, { m: .6 }), 6), 0, 2, 0)); BX(.9, .6, .02, STD(col, { r: .6 }), .46, 3.6, 0, g) } }
+        else { if (t === 0) { g.add(makeTree(['palm', 'olive', 'cypress'][i % 3], 0, 0, .9)) } else if (t === 1) { g.add(AT(CY(.9, 1, .5, STD(0xb8743e, { r: .8 }), 14), 0, .25, 0)); for (let j = 0; j < 7; j++) g.add(AT(MS(new T3.SphereGeometry(.16, 6, 5), STD([0xd8402c, 0xf2c94c, 0xb05aa8][j % 3], { r: .6 })), Math.cos(j) * .55, .6, Math.sin(j) * .55)) } else if (t === 2) { BX(1.8, .1, .5, STD(0x9a6a40, { r: .8 }), 0, .48, 0, g); BX(1.8, .4, .08, STD(0x9a6a40, { r: .8 }), 0, .76, -.22, g) } else { [-1, 1].forEach(sd => g.add(AT(CY(.06, .06, 2.4, STD(0xb8322c, { r: .5 }), 6), sd * .9, 1.2, 0))); BX(2, .08, .08, STD(0xb8322c), 0, 2.4, 0, g); g.add(AT(BX(.5, .05, .25, STD(0x6b5a48)), 0, .7, 0)) } }
+        mk(g);
+      }
+      Z[id] = items;
+    });
+  },
+  // n constructions dans le quartier : le totem apparaît dès la première, la promenade se garnit (6 éléments + 4 par construction)
+  updateZones(counts) { if (!this.zones) return; ['work', 'leisure'].forEach(id => { const n = counts[id] || 0; (this.zones[id + 'Tot'] || []).forEach(g => g.visible = n > 0); this.zones[id].forEach((g, i) => { g.visible = n > 0 && i < 6 + 4 * n }) }) }
+});
+
 const _upd = Site3D.prototype.updateCrane;
 Site3D.prototype.updateCrane = function (dt) { this.craneFollow(dt); _upd.call(this, dt); this.updateFlying() };
 
@@ -6044,7 +6194,7 @@ function siteSlots() {
   const SP = kind => SLOTS.findIndex(x => x.special && x.kind === kind);
   list.forEach(t => { const s = t.site.slot, sp = SP(t.site.kind); if (s != null && s < SLOTS.length && !used.has(s) && (sp >= 0 ? s === sp : !SLOTS[s].special)) used.add(s); else if (s != null) { t.site.slot = null; changed = true } });
   list.forEach(t => { const sp = SP(t.site.kind); if (t.site.slot == null && sp >= 0 && !used.has(sp)) { t.site.slot = sp; used.add(sp); changed = true } });
-  list.forEach(t => { if (t.site.slot == null) { let k = 0; while (used.has(k) || SLOTS[k]?.special) k++; if (k < SLOTS.length) { t.site.slot = k; used.add(k); changed = true } } });
+  list.forEach(t => { if (t.site.slot == null) { const row = zoneOf(project(t.projectId)) === 'leisure' ? 1 : 0; let k = SLOTS.findIndex((S, i) => !S.special && !used.has(i) && S.r === row); if (k < 0) { k = 0; while (used.has(k) || SLOTS[k]?.special) k++ } if (k < SLOTS.length) { t.site.slot = k; used.add(k); changed = true } } });
   if (changed) save();
   return list.filter(t => t.site.slot != null);
 }
@@ -6116,6 +6266,7 @@ function attachSite() {
   const pr = siteProgress(t);
   el.querySelector('.site-info').innerHTML = siteInfo(t, pr);
   el.querySelector('.site-over').hidden = !WORLD || all.length < 2;
+  if (WORLD) { const cnt = { work: 0, leisure: 0 }; all.forEach(x => { const S = SLOTS[x.site.slot]; if (S && !S.special) cnt[S.r ? 'leisure' : 'work']++ }); WORLD.updateZones(cnt) }
   // chaque chantier rejoint son avancement réel (les autres parcelles continuent même hors de la vue)
   for (const x of all) {
     const c = siteCtl[x.id]; if (!c) continue; c.target = siteProgress(x).D;
@@ -6471,6 +6622,7 @@ function renderProjectModal() {
       <span>${db.projects.findIndex(x => x.id === p.id) + 1} / ${db.projects.length}</span>
       <button type="button" class="btn small" data-action="move-project" data-id="1" ${db.projects.at(-1).id === p.id ? 'disabled' : ''}>Après →</button>
     </div></div>` : ''}
+    <div class="field"><label>Quartier des constructions</label><select name="zone"><option value="work" ${zoneOf(p) === 'work' ? 'selected' : ''}>Quartier du travail (côté mer)</option><option value="leisure" ${zoneOf(p) === 'leisure' ? 'selected' : ''}>Quartier des loisirs (de l'autre côté de l'avenue)</option></select></div>
     <div class="field"><label>Calendrier de publication</label>
       <label class="check-line" style="margin:0"><input type="checkbox" name="calOn" ${p.calendar ? 'checked' : ''}> Afficher un calendrier de sorties (podcast, contenus…)</label>
       <div class="grid2">
@@ -6490,7 +6642,7 @@ function renderProjectModal() {
 // Recopie le formulaire projet dans le brouillon (avant re-rendu ou enregistrement)
 function readProjDraft() {
   const f = dlg.querySelector('form');
-  projDraft.name = f.name.value.trim();
+  projDraft.name = f.name.value.trim(); projDraft.zone = f.zone.value;
   projDraft.calendar = f.calOn.checked ? { cadence: Number(f.calCadence.value), start: f.calStart.value || isoDate(today0()) } : null;
 }
 
