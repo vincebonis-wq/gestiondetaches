@@ -4215,10 +4215,10 @@ Object.assign(Site3D.prototype, {
         if (p.until && P(p.until) >= 1) o.visible = false;
       });
     });
-    TPL[this.kind].sync?.(k, P);
+    TPL[this.kind].sync?.(k, P, this); k.live.forEach(o => o.userData.onSync?.(this, P));
     k.crew.forEach(w => { w.g.visible = (P(1) > 0 || k.busy) && P(20) < 1 });
   },
-  tickTemplate(dt) { const k = this.h.k; if (!k || !k.parts) return; k.ft += dt; TPL[this.kind].tick?.(k, k.ft, dt, this); k.crew.forEach(w => { if (w.g.visible) w.update(dt, this) }) }
+  tickTemplate(dt) { const k = this.h.k; if (!k || !k.parts) return; k.ft += dt; TPL[this.kind].tick?.(k, k.ft, dt, this); k.live.forEach(o => { if (o.visible) o.userData.onTick?.(k.ft) }); k.crew.forEach(w => { if (w.g.visible) w.update(dt, this) }) }
 });
 
 // ── Modèle « Phare » : une tour rayée rouge et blanche, sa lanterne, la maison du gardien
@@ -4396,6 +4396,189 @@ defineKind('hanging', { label: 'Jardin suspendu', the: 'le jardin', sign: 'JARDI
     { stage: 19, name: 'Les papillons', n: 1, at: [0, 5, -4], fx: 'gold', spots: [[8, 1, 'reach', 0, -4]], mode: 'pop', make: c => { const g = c.grp(0, 0, -4); for (let i = 0; i < 10; i++) { const b = new T3.Group(); [-1, 1].forEach(sd => { const w = BX(.18, .02, .14, STD([0xf2c94c, 0xff8a5a, 0x8ad0ff, 0xf3efe6][i % 4], { r: .6, e: 0x222222 })); w.position.x = sd * .1; b.add(w) }); b.userData.i = i; g.add(b) } return [c.add(g, true)] } },
     PART.bunting(20, -7, 7, 3.2, 1.6)],
   tick: (k, t) => { const B = k.parts.find(x => x.p.stage === 19)?.objs[0]; if (B && B.visible) B.children.forEach(b => { const i = b.userData.i; b.position.set(Math.cos(t * .5 + i) * (3 + i % 3), 3 + Math.sin(t * .7 + i * 2) * 1.5 + i % 4, Math.sin(t * .4 + i * 1.7) * 3); b.children.forEach((w, j) => w.rotation.z = (j ? -1 : 1) * Math.sin(t * 14 + i) * .8) }) } });
+
+/* ----- Boîte à pièces, suite : de quoi composer vite n'importe quelle construction ----- */
+const objsAt = (c, list, fn) => list.map((a, i) => c.add(fn(a, i), true));
+Object.assign(PART, {
+  columns: (stage, name, list, h = 4, r = .25, mat = 'white', opts = {}) => ({ stage, name, n: list.length, truck: { type: 'flatbed', x: 7, load: opts.load || 'stone' }, pose: 'reach', at: opts.at || [list[0][0], h / 2, list[0][1]], spots: opts.spots, crane: opts.crane,
+    make: c => list.map(([x, z, y = 0]) => { const g = c.grp(x, y, z); g.add(AT(CY(r, r * 1.12, h, c.M[mat] || mat, 14), 0, h / 2, 0)); BX(r * 3, .22, r * 3, c.M.gold, 0, .11, 0, g); BX(r * 3, .22, r * 3, c.M.gold, 0, h - .11, 0, g); return c.add(g) }) }),
+  colRing: (stage, name, cx, cz, R, count, h, r, mat, opts) => PART.columns(stage, name, Array.from({ length: count }, (_, i) => { const a = (i + .5) / count * Math.PI * 2; return [cx + Math.cos(a) * R, cz + Math.sin(a) * R] }), h, r, mat, { at: [cx, h / 2, cz], ...opts }),
+  stairs: (stage, name, x, z, w, steps = 5, y0 = 0, rise = .3, dir = 1) => ({ stage, name, n: steps, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', mode: 'pop', at: [x, y0 + .3, z],
+    make: c => Array.from({ length: steps }, (_, i) => c.add(AT(BX(w, rise * (i + 1), .45, c.M.stone), x, y0 + rise * (i + 1) / 2, z - dir * i * .45))) }),
+  fountain: (stage, name, x, z, r = 2) => ({ stage, name, n: 3, truck: { type: 'tanker', x: 7, hose: [x, z, r] }, pose: 'kneel', fx: 'water', at: [x, .5, z],
+    make: c => { const g = c.grp(x, 0, z); g.add(AT(CY(r, r + .15, .5, c.M.stone, 28), 0, .25, 0)); const w = AT(CY(r - .15, r - .15, .06, STD(0x5fc0d8, { r: .15, m: .1, e: 0x2a7a9a, ei: .25 }), 28), 0, .48, 0); g.add(w); g.add(AT(CY(.25, .35, 1.6, c.M.stone, 12), 0, .8, 0)); g.add(AT(CY(.8, .5, .2, c.M.stone, 16), 0, 1.6, 0));
+      const jets = new T3.Group(); jets.position.y = 1.7; for (let i = 0; i < 6; i++) { const j = MS(new T3.SphereGeometry(.07, 6, 5), new T3.MeshBasicMaterial({ color: 0xbfe8f6, transparent: true, opacity: .8 }), false, false); j.userData.i = i; jets.add(j) } g.add(jets);
+      g.userData.onTick = t => jets.children.forEach(j => { const u = (t * .9 + j.userData.i / 6) % 1, a = j.userData.i / 6 * Math.PI * 2; j.position.set(Math.cos(a) * u * 1.1, Math.sin(u * Math.PI) * .9, Math.sin(a) * u * 1.1) }); return [c.add(g, true)] } }),
+  statue: (stage, name, x, z, color = 0xe0b040, h = 2.6) => ({ stage, name, n: 2, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, mode: 'pop', at: [x, 2, z], spots: [[x + 2.2, z + 2.2, 'reach', x, z]],
+    make: c => { const g = c.grp(x, 0, z), m = STD(color, { m: .4, r: .35, e: color, ei: .08 }); g.add(AT(BX(1.4, 1.2, 1.4, c.M.stone), 0, .6, 0)); g.add(AT(CY(.28, .42, h * .55, m, 10), 0, 1.2 + h * .28, 0)); g.add(AT(MS(new T3.SphereGeometry(.24, 12, 10), m), 0, 1.2 + h * .62, 0)); [-1, 1].forEach(sd => { const a = AT(CY(.07, .07, h * .4, m, 6), sd * .38, 1.2 + h * .46, 0); a.rotation.z = sd * .5; g.add(a) }); return [c.add(g)] } }),
+  fence: (stage, name, x0, z0, x1, z1, n = 6, mat = 'wood') => ({ stage, name, n, truck: { type: 'flatbed', x: 7, load: 'boards' }, pose: 'hammer', mode: 'pop', at: [(x0 + x1) / 2, .6, (z0 + z1) / 2],
+    make: c => Array.from({ length: n }, (_, i) => { const t0 = i / n, t1 = (i + 1) / n, ax = lerp(x0, x1, t0), az = lerp(z0, z1, t0), bx = lerp(x0, x1, t1), bz = lerp(z0, z1, t1), L = Math.hypot(bx - ax, bz - az), g = c.grp((ax + bx) / 2, 0, (az + bz) / 2); g.rotation.y = -Math.atan2(bz - az, bx - ax); [0.35, .85].forEach(y => BX(L, .08, .06, c.M[mat], 0, y, 0, g)); BX(.1, 1.1, .1, c.M[mat], -L / 2, .55, 0, g); return c.add(g) }) }),
+  trees: (stage, name, list, type = 'olive') => ({ stage, name, n: list.length, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'dig', fx: 'dirt', mode: 'pop', at: [list[0][0], .4, list[0][1]],
+    make: c => list.map(([x, z, s = 1, ty]) => { const t = makeTree(ty || type, 0, 0, s); t.position.set(x, 0, z); return c.add(t) }) }),
+  tower: (stage, name, x, z, r, y0, h, mat = 'white', opts = {}) => ({ stage, name, n: opts.n || 4, truck: { type: 'flatbed', x: 7, load: opts.load || 'blocks' }, crane: opts.crane, at: [x, y0 + h / 2, z], spots: opts.spots, scaf: opts.scaf,
+    make: c => [c.add(AT(CY(r * (opts.taper || 1), r, h, c.M[mat] || mat, opts.sides || 20), x, y0 + h / 2, z))] }),
+  arch: (stage, name, x, z, w = 5, h = 4.5, mat = 'stone', ry = 0) => ({ stage, name, n: 3, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'hammer', at: [x, h / 2, z],
+    make: c => { const g = c.grp(x, 0, z); g.rotation.y = ry; [-1, 1].forEach(sd => BX(.7, h, .7, c.M[mat], sd * (w / 2), h / 2, 0, g)); BX(w + 1.2, .8, .8, c.M[mat], 0, h + .4, 0, g); g.add(AT(MS(new T3.TorusGeometry(w / 2 - .1, .18, 8, 20, Math.PI), c.M.gold), 0, h - .1, 0)); return [c.add(g)] } }),
+  // un écran ou panneau illustré (image en data URL ou fonction de dessin sur canvas)
+  screen: (stage, name, x, y, z, w, h, img, ry = 0, opts = {}) => ({ stage, name, n: 2, truck: { type: 'flatbed', x: 7, load: 'panels' }, crane: opts.crane, mode: 'pop', at: [x, y, z], spots: opts.spots,
+    make: c => { const g = c.grp(x, y, z); g.rotation.y = ry; let t; if (typeof img === 'function') t = tex(1024, Math.round(1024 * h / w), img); else { t = new T3.TextureLoader().load(img); t.encoding = T3.sRGBEncoding } const m = STD(0xffffff, { map: t, r: .4, e: 0xffffff, ei: .35 }); m.emissiveMap = t; BX(w + .3, h + .3, .16, c.M.dark, 0, 0, 0, g); BX(w, h, .04, m, 0, 0, .1, g); return [c.add(g, true)] } }),
+  glassFacade: (stage, name, x, y0, z, w, h, cols = 4, rows = 3, ry = 0) => ({ stage, name, n: cols, truck: { type: 'flatbed', x: 7, load: 'panels' }, pose: 'reach', mode: 'pop', at: [x, y0 + h / 2, z],
+    make: c => Array.from({ length: cols }, (_, i) => { const g = c.grp(x, y0, z); g.rotation.y = ry; const cw = w / cols; for (let r = 0; r < rows; r++) { BX(cw - .12, h / rows - .12, .05, c.M.win, -w / 2 + cw * (i + .5), h / rows * (r + .5), .02, g) } BX(.08, h, .1, c.M.silver, -w / 2 + cw * i, h / 2, .03, g); return c.add(g) }) }),
+  pool: (stage, name, x, z, w, d) => ({ stage, name, n: 3, truck: { type: 'tanker', x: 7, hose: [x, z, Math.min(w, d) / 2] }, pose: 'kneel', fx: 'water', at: [x, .4, z],
+    make: c => { const g = c.grp(x, 0, z); BX(w + .6, .4, d + .6, c.M.stone, 0, .2, 0, g); BX(w, .05, d, STD(0x5fc0d8, { r: .12, m: .1, e: 0x2a7a9a, ei: .3 }), 0, .4, 0, g); return [c.add(g)] } }),
+  flags: (stage, name, list, colors = [0xb8322c, 0x2a72c4, 0xe0b040]) => ({ stage, name, n: list.length, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [list[0][0], 3, list[0][1]],
+    make: c => list.map(([x, z], i) => { const g = c.grp(x, 0, z); g.add(AT(CY(.05, .06, 6, c.M.silver, 6), 0, 3, 0)); const f = BX(1.4, .9, .03, STD(colors[i % colors.length], { r: .7 }), .72, 5.4, 0, g); g.userData.onTick = t => { f.rotation.y = Math.sin(t * 2 + i) * .25 }; return c.add(g, true) }) }),
+  solar: (stage, name, list, y = 0) => ({ stage, name, n: list.length, truck: { type: 'flatbed', x: 7, load: 'panels' }, crane: y > 3, pose: 'reach', mode: 'pop', at: [list[0][0], y + 1, list[0][1]],
+    make: c => list.map(([x, z]) => { const g = c.grp(x, y, z); const p = BX(2, .06, 1.2, STD(0x1a2a4a, { r: .2, m: .5 }), 0, .7, 0, g); p.rotation.x = -.4; BX(.08, .6, .08, c.M.silver, 0, .3, 0, g); return c.add(g) }) }),
+  // le compteur : il affiche les cases cochées de la tâche (ventes, élèves, abonnés…) dès la première
+  counter: (stage, name, x, z, label, fmt = n => String(n), ry = 0) => ({ stage, name, n: 2, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [x, 2.6, z],
+    make: c => { const g = c.grp(x, 0, z); g.rotation.y = ry; [-1.3, 1.3].forEach(a => g.add(AT(CY(.08, .08, 2.6, c.M.dark, 8), a, 1.3, 0))); const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const t = new T3.CanvasTexture(cv); t.encoding = T3.sRGBEncoding; const m = STD(0xffffff, { map: t, r: .4, e: 0xffffff, ei: .6 }); m.emissiveMap = t; BX(3.3, 1.7, .14, c.M.dark, 0, 2.7, 0, g); BX(3.1, 1.5, .02, m, 0, 2.7, .08, g);
+      let shown = -1; g.userData.onSync = S => { const t0 = findTask(S.task) || siteSources().find(x => x.id === S.task), n = (t0?.subgoals || []).filter(s => s.done).length; if (n === shown) return; shown = n; const x2 = cv.getContext('2d'); x2.fillStyle = '#0d0d10'; x2.fillRect(0, 0, 512, 256); x2.strokeStyle = '#e0b040'; x2.lineWidth = 6; x2.strokeRect(6, 6, 500, 244); x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillStyle = '#e8c56a'; x2.font = '600 28px Georgia,serif'; x2.fillText(label, 256, 40); x2.fillStyle = '#fff3c8'; x2.font = '700 104px Georgia,serif'; x2.fillText(String(n), 256, 130); x2.fillStyle = '#f2cf73'; x2.font = '700 40px Georgia,serif'; x2.fillText(fmt(n), 256, 210); t.needsUpdate = true };
+      return [c.add(g, true)] } }),
+  // la stèle de l'objectif : gravée puis voilée de velours ; le voile glisse avec l'avancement
+  goalStele: (stage, name, x, z, line1, line2, ry = 0) => ({ stage, name, n: 2, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [x, 1, z],
+    make: c => { const g = c.grp(x, 0, z); g.rotation.y = ry; BX(4, .3, 1, c.M.stone, 0, .15, 0, g); BX(3.6, 1.7, .35, c.M.dark, 0, 1.15, 0, g); const pt = tex(512, 220, (x2, w, h) => { x2.fillStyle = '#121216'; x2.fillRect(0, 0, w, h); x2.strokeStyle = '#e0b040'; x2.lineWidth = 8; x2.strokeRect(8, 8, w - 16, h - 16); x2.fillStyle = '#e8c56a'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.font = '600 28px Georgia,serif'; x2.fillText(line1, w / 2, 52); x2.font = '700 88px Georgia,serif'; x2.fillText(line2, w / 2, 140) }); const pm = STD(0xffffff, { map: pt, r: .4, e: 0xffffff, ei: .15 }); pm.emissiveMap = pt; BX(3.3, 1.42, .05, pm, 0, 1.15, .2, g);
+      const cloth = new T3.Group(); cloth.position.set(1.72, 1.15, .27); g.add(cloth); BX(3.44, 1.52, .06, STD(0x8e0f22, { r: .95 }), -1.72, 0, 0, cloth); const edge = BX(.07, 1.6, .1, c.M.gold, 0, 1.15, .29, g);
+      g.userData.onSync = (S, P) => { let D = 0; for (let i = 1; i <= 20; i++) D += P(i); const r = clamp01(D / 20); cloth.scale.x = Math.max(.002, 1 - r); edge.position.x = 1.72 - 3.44 * (1 - r); edge.visible = r < 1 }; return [c.add(g, true)] } }),
+  // le mur de médaillons : un par case cochée de la tâche
+  medalWall: (stage, name, x, z, title = 'LE MUR DES 100', count = 100) => ({ stage, name, n: 6, truck: { type: 'flatbed', x: 7, load: 'blocks' }, at: [x, 4.5, z], scaf: [{ x, z: z + 1, w: 9, H: 7.5, lv: 3 }], spots: [{ sc: 0, lx: -3, lv: 1, pose: 'hammer' }, { sc: 0, lx: 0, lv: 2, pose: 'hammer' }, { sc: 0, lx: 3, lv: 3, pose: 'reach' }],
+    make: c => { const g = c.grp(x, 0, z); BX(9.4, 9, .4, c.M.dark, 0, 4.5, 0, g); [9, 0].forEach(y => BX(9.7, .18, .5, c.M.gold, 0, y, 0, g)); [-4.75, 4.75].forEach(a => BX(.18, 9.1, .5, c.M.gold, a, 4.5, 0, g)); BX(6.4, .8, .05, textPanel(title, '#141418', '#e8c56a', 512, 64), 0, 8.55, .23, g);
+      const off = STD(0x3a3226, { r: .5, m: .3 }), on = STD(0xffd36a, { e: 0xffb020, ei: 1.1, r: .3, m: .3 }), mg = new T3.CylinderGeometry(.25, .25, .07, 14); mg.rotateX(Math.PI / 2); const cols = 10, rows = Math.ceil(count / cols), meds = [];
+      for (let i = 0; i < count; i++) { const m = MS(mg, off, false, false); m.position.set(-3.6 + (i % cols) * .8, 7.75 - Math.floor(i / cols) * (6.6 / rows), .24); g.add(m); meds.push(m) }
+      g.userData.onSync = S => { const t0 = findTask(S.task) || siteSources().find(x2 => x2.id === S.task), n = (t0?.subgoals || []).filter(s => s.done).length; meds.forEach((m, i) => { m.material = i < n ? on : off }) }; return [c.add(g, true)] } })
+});
+
+/* ----- Le trophée d'objectif : pour fêter n'importe quel cap (ventes, élèves, abonnés, clients…). Chaque case = une unité ----- */
+function defineGoal(id, cfg) {
+  const u = cfg.unit || 'VENTES', col = cfg.color || 0xe0b040, money = cfg.money, fmt = n => money ? Math.round(money(n)).toLocaleString('fr-FR').replace(/\s/g, ' ') + ' €' : `${n} / ${cfg.count || 100}`;
+  defineKind(id, { label: cfg.label, the: cfg.the || 'le trophée', sign: cfg.sign || '🏆', signBg: cfg.signBg || '#17171b', zone: cfg.zone || 'work', intro: ['Le terrain', 'Une parcelle attend ton trophée'],
+    visitors: () => [0, 1].map(i => ({ path: [[4 + i * 2, 17], [i ? 1 : -1, 13.6], [i ? 2 : -2, 6]], pose: 'reach', face: [0, -3], delay: i * 5 })),
+    parts: [PART.stakes(1, 0, -3, 9, 9), PART.pit(2, 0, -3, 9, 9), PART.slab(3, 0, -3, 8.6, 8.6, 'dark', .6),
+      PART.medalWall(4, 'Le mur des ' + (cfg.count || 100), 0, -9, cfg.wallTitle || ('LE MUR DES ' + (cfg.count || 100) + ' ' + u), cfg.count || 100),
+      PART.goalStele(5, 'La stèle de l\'objectif', -5.5, 4, 'OBJECTIF · ' + (cfg.count || 100) + ' ' + u, cfg.goal || String(cfg.count || 100)),
+      PART.counter(6, 'Le compteur', 5.5, 4, u, fmt),
+      { stage: 7, name: 'Le piédestal', n: 4, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [0, 1.2, -3], make: c => [c.add(AT(BX(4.6, 1.2, 4.6, c.M.white), 0, 1.2, -3)), c.add(AT(BX(4.8, .1, 4.8, c.M.gold), 0, 1.85, -3))] },
+      ...[0, 1, 2, 3].map(i => ({ stage: 8 + i, name: `L'obélisque (${i + 1}/4)`, n: 4, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: i > 1, at: [0, 2 + i * 2.2 + 1.1, -3], spots: [[3.6, 1, 'reach', 0, -3], [-3.6, 1, 'reach', 0, -3]], make: c => { const w0 = 1.8 - i * .3; return [c.add(AT(CY(w0 * .55, w0 * .62, 2.2, STD(col, { m: .45, r: .3, e: col, ei: .12 }), 4), 0, 2 + i * 2.2 + 1.1, -3).rotateY(Math.PI / 4))] } })),
+      { stage: 12, name: 'La pointe', n: 2, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, at: [0, 11.6, -3], spots: [[3.6, 1, 'reach', 0, -3]], mode: 'pop', make: c => [c.add(AT(MS(new T3.ConeGeometry(.75, 1.6, 4), STD(col, { m: .5, r: .25, e: col, ei: .25 })), 0, 11.6, -3).rotateY(Math.PI / 4))] },
+      { stage: 13, name: 'L\'étoile', n: 1, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, at: [0, 13, -3], spots: [[3.6, 1, 'reach', 0, -3]], mode: 'pop', make: c => [c.add(AT(MS(new T3.OctahedronGeometry(.6, 0), STD(0xfff4d0, { e: 0xffe08a, ei: 1.3 })), 0, 13, -3), true)] },
+      ...[[14, 'Les flambeaux', [[-2.6, 2], [2.6, 2]]]].map(([st, nm, L]) => PART.lamps(st, nm, L)),
+      PART.path(15, 'Le tapis rouge', 0, 2.4, 13.6, 2, 'red'),
+      PART.flags(16, 'Les drapeaux', [[-6.5, -1], [6.5, -1], [-6.5, -6], [6.5, -6]], [col, 0xb8322c, 0xf3efe6]),
+      PART.plants(17, 'Les massifs', [[-7.5, 6.5], [7.5, 6.5], [-7.5, 10], [7.5, 10]], { flowers: [0xd8402c, 0xf2c94c] }),
+      PART.benches(18, 'Les bancs', [[-4, 10], [4, 10]]),
+      { stage: 19, name: 'La lumière', n: 2, at: [0, 6, -3], fx: 'gold', spots: [[3.6, 1, 'reach', 0, -3]], mode: 'pop', make: c => { const g = c.grp(0, 13, -3), m = new T3.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .14, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide }); g.add(AT(MS(new T3.CylinderGeometry(2.4, .3, 34, 16, 1, true), m, false, false), 0, 17, 0)); return [c.add(g, true)] } },
+      PART.bunting(20, -5, 5, 4.2, 6)] });
+}
+
+// ── Trophée d'objectif générique (une unité par case cochée) : à décliner avec defineGoal pour chaque cap à fêter
+defineGoal('goal', { label: 'Trophée d\'objectif', unit: 'CASES', count: 100, goal: '100', zone: 'work' });
+
+// ── TRAVAIL · Académie : bâtiment à fronton et colonnade, horloge, bannières, statue du fondateur
+defineKind('academy', { label: 'Académie', the: 'l\'académie', sign: 'ACADÉMIE', signBg: '#23305a', zone: 'work', intro: ['Le terrain', 'Une parcelle attend son académie'],
+  visitors: () => [0, 1, 2].map(i => ({ path: [[4 + i, 17], [(i - 1) * 1.5, 13.6], [(i - 1) * 1.2, 3.4]], enter: true, delay: i * 4 })),
+  parts: [PART.stakes(1, 0, -3.5, 16, 9), PART.pit(2, 0, -3.5, 16, 9), PART.slab(3, 0, -3.5, 16.4, 9.4, 'stone', .6),
+    PART.walls(4, 'Le rez-de-chaussée', 0, -4, 16, 8, .6, 3.6, 'cream', { door: 3, lintel: false }),
+    PART.walls(5, 'L\'étage', 0, -4, 16, 8, 4.2, 3.4, 'cream', { scaf: [{ x: 0, z: 1.2, w: 15, H: 4.6, lv: 1 }], spots: [{ sc: 0, lx: -4, lv: 1, pose: 'hammer', f: [-4, -.5] }, { sc: 0, lx: 4, lv: 1, pose: 'hammer', f: [4, -.5] }, [9.5, 0, 'reach', 8, -4]] }),
+    PART.roof(6, 'Le toit', 0, -4, 16, 8, 7.6, 'flat', 'roofT', { spots: [[9.5, 2, 'reach', 0, -4], [-9.5, 2, 'reach', 0, -4]] }),
+    PART.columns(7, 'La colonnade', [-4.5, -1.5, 1.5, 4.5].map(x => [x, 1.4, .6]), 5.4, .3, 'white', { at: [0, 3, 1.4] }),
+    { stage: 8, name: 'Le fronton', n: 3, truck: { type: 'flatbed', x: 7, load: 'stone' }, crane: true, at: [0, 7, 1.2], spots: [[9.5, 2, 'reach', 0, 1]], make: c => { const sh = new T3.Shape(); sh.moveTo(-5.6, 0); sh.lineTo(0, 2); sh.lineTo(5.6, 0); sh.lineTo(-5.6, 0); const ge = new T3.ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: false }); ge.translate(0, 0, -.7); const g = c.grp(0, 6.2, 1.4); BX(11.6, .5, 1.6, c.M.white, 0, -.2, 0, g); g.add(MS(ge, c.M.white)); return [c.add(g)] } },
+    PART.windows(9, 'Les fenêtres', [-6, -3, 3, 6].flatMap(x => [[x, 2.3, .06, 0, 1.3, 1.7], [x, 5.8, .06, 0, 1.3, 1.6]])),
+    PART.door(10, 'La grande porte', 0, .6, .06, 0, 0x23305a),
+    { stage: 11, name: 'L\'horloge', n: 1, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, mode: 'pop', at: [0, 7.1, 2.2], spots: [[9.5, 2, 'reach', 0, 1]], make: c => { const g = c.grp(0, 7.1, 2.15); g.add(MS(new T3.CircleGeometry(.75, 28), c.M.white)); g.add(AT(MS(new T3.TorusGeometry(.75, .07, 6, 28), c.M.gold), 0, 0, .01)); const h = BX(.05, .45, .03, c.M.dark, 0, .2, .03, g), m = BX(.04, .62, .03, c.M.dark, 0, .28, .04, g); g.userData.onTick = () => { const d = new Date(); h.rotation.z = -(d.getHours() % 12 + d.getMinutes() / 60) / 12 * Math.PI * 2; m.rotation.z = -d.getMinutes() / 60 * Math.PI * 2; h.position.set(Math.sin(-h.rotation.z) * .2, Math.cos(h.rotation.z) * .2, .03); m.position.set(Math.sin(-m.rotation.z) * .28, Math.cos(m.rotation.z) * .28, .04) }; return [c.add(g, true)] } },
+    PART.stairs(12, 'Le perron', 0, 3.6, 5, 3, 0, .2),
+    PART.sign(13, 'L\'inscription', 'ACADÉMIE', 0, 6.05, 2.25, 0, { w: 6, bg: '#f3efe6', fg: '#23305a' }),
+    PART.flags(14, 'Les bannières', [[-8.8, 1.8], [8.8, 1.8]], [0x23305a, 0xe0b040]),
+    PART.path(15, 'L\'allée', 0, 4.4, 14, 2.4),
+    PART.statue(16, 'La statue du fondateur', -6, 7.5),
+    PART.trees(17, 'Les arbres du campus', [[-11, 6], [11, 6], [-11, -9], [11, -9]], 'olive'),
+    PART.benches(18, 'Les bancs', [[4, 8], [6.5, 8]]),
+    PART.lamps(19, 'Les réverbères', [[-2.4, 9], [2.4, 9], [-2.4, 12.5], [2.4, 12.5]]),
+    PART.bunting(20, -7, 7, 9, 1.6)] });
+
+// ── TRAVAIL · Agence : immeuble de verre sur trois niveaux, terrasse sur le toit, logo, vélos, panneaux solaires
+defineKind('agency', { label: 'Agence', the: 'l\'agence', sign: 'AGENCE', signBg: '#1d1e24', zone: 'work', intro: ['Le terrain', 'Une parcelle attend ton agence'],
+  visitors: () => [0, 1, 2].map(i => ({ path: [[4 + i, 17], [1, 13.6], [(i - 1) * .7, 1.8]], enter: true, delay: i * 3 })),
+  parts: [PART.stakes(1, 0, -3, 12, 9), PART.pit(2, 0, -3, 12, 9), PART.slab(3, 0, -3, 12.4, 9.4, 'dark'),
+    PART.walls(4, 'Le noyau du rez-de-chaussée', 0, -3.5, 12, 8, .4, 3.4, 'silver', { door: 9, lintel: false }),
+    PART.walls(5, 'Le premier étage', 0, -3.5, 12, 8, 3.8, 3.2, 'silver', { door: 10, lintel: false, scaf: [{ x: 0, z: 1.6, w: 12, H: 4, lv: 1 }], spots: [{ sc: 0, lx: -3, lv: 1, pose: 'hammer', f: [-3, .4] }, { sc: 0, lx: 3, lv: 1, pose: 'hammer', f: [3, .4] }] }),
+    PART.walls(6, 'Le deuxième étage', 0, -3.5, 12, 8, 7, 3.2, 'silver', { door: 10, lintel: false, scaf: [{ x: 0, z: 1.6, w: 12, H: 7.4, lv: 2 }], spots: [{ sc: 0, lx: -3, lv: 2, pose: 'hammer', f: [-3, .4] }, { sc: 0, lx: 3, lv: 2, pose: 'hammer', f: [3, .4] }] }),
+    PART.roof(7, 'Le toit-terrasse', 0, -3.5, 12, 8, 10.2, 'flat', 'dark', { spots: [[8, 2, 'reach', 0, -3], [-8, 2, 'reach', 0, -3]] }),
+    PART.glassFacade(8, 'La façade de verre (rez)', 0, .4, .45, 11, 3.4, 5, 2),
+    PART.glassFacade(9, 'La façade de verre (étages)', 0, 3.8, .45, 11, 6.4, 5, 4),
+    { stage: 10, name: 'L\'entrée', n: 2, truck: { type: 'flatbed', x: 7, load: 'panels' }, pose: 'reach', mode: 'pop', at: [0, 1.5, 1.5], make: c => [c.add(AT(BX(3.4, .15, 2, c.M.dark), 0, 3.3, 1.5)), c.add(AT(BX(1.8, 2.4, .06, c.M.win), 0, 1.6, .55))] },
+    PART.sign(11, 'Le logo', 'AGENCE', 0, 9.6, .7, 0, { w: 5, bg: '#1d1e24', fg: '#ffffff', crane: true, spots: [[8, 2, 'reach', 0, .6]] }),
+    PART.solar(12, 'Les panneaux solaires', [[-4, -5], [-1.4, -5], [1.4, -5], [4, -5]], 10.55),
+    { stage: 13, name: 'La terrasse du toit', n: 3, truck: { type: 'flatbed', x: 7, load: 'crates' }, crane: true, at: [0, 11, -1.5], spots: [[8, 2, 'reach', 0, -1.5]], mode: 'pop', make: c => [-3, 0, 3].map(x => { const g = c.grp(x, 10.55, -1.2); g.add(AT(CY(.4, .4, .05, c.M.white, 14), 0, .75, 0)); g.add(AT(CY(.04, .04, .75, c.M.dark, 6), 0, .37, 0)); g.add(AT(MS(new T3.ConeGeometry(1, .4, 10), c.color(0xf3ead8)), 0, 2, 0)); g.add(AT(CY(.03, .03, 1.7, c.M.dark, 4), 0, 1.15, 0)); return c.add(g) }) },
+    PART.plants(14, 'Les bacs plantés', [[-5.5, 1.6], [5.5, 1.6], [-5.5, 4], [5.5, 4]], { potColor: 0x23272b }),
+    { stage: 15, name: 'Le parc à vélos', n: 4, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'kneel', mode: 'pop', at: [8, .6, 2], make: c => [0, 1, 2, 3].map(i => { const g = c.grp(7.5 + i * .9, 0, 2.4); [-.5, .5].forEach(z => g.add(AT(MS(new T3.TorusGeometry(.3, .03, 6, 16), c.M.dark), 0, .32, z).rotateY(Math.PI / 2))); BX(.04, .04, 1, c.color(0xd8402c), 0, .55, 0, g); return c.add(g) }) },
+    PART.path(16, 'Le parvis', 0, 1.8, 14, 4, 'stone'),
+    PART.trees(17, 'Les arbres', [[-9, 6], [9, 7], [-9, -9]], 'cypress'),
+    PART.benches(18, 'Les bancs', [[-5, 9], [5, 9]]),
+    PART.lamps(19, 'Les lampadaires', [[-3, 11], [3, 11]]),
+    PART.bunting(20, -6, 6, 3.6, 2)] });
+
+// ── LOISIRS · Centre de soins : pavillon de bois, bassin, palissade de bambou, jardin zen, lanternes, fontaine
+defineKind('spa', { label: 'Centre de soins', the: 'le centre de soins', sign: 'SOINS', signBg: '#3a6a4a', zone: 'leisure', intro: ['Le terrain', 'Une parcelle attend son centre de soins'],
+  visitors: () => [0, 1].map(i => ({ path: [[4 + i, 17], [2, 13.6], [2 - i * 1.5, 3.6]], enter: true, delay: i * 5 })),
+  parts: [PART.stakes(1, 0, -4, 14, 8), PART.pit(2, 0, -4, 14, 8), PART.slab(3, 0, -4, 14.4, 8.4, 'wood', .5),
+    PART.walls(4, 'Les murs de bois', 0, -4.5, 14, 7, .5, 3, 'wood', { door: 3, lintel: false, load: 'boards' }),
+    PART.roof(5, 'Le toit', 0, -4.5, 14, 7, 3.5, 'gable', 'dark', { h: 1.8 }),
+    PART.windows(6, 'Les baies', [[-4.5, 2, -.95, 0, 2.6, 1.8], [4.5, 2, -.95, 0, 2.6, 1.8]]),
+    PART.door(7, 'La porte coulissante', 0, .5, -.95, 0, 0x8a5a36),
+    PART.pool(8, 'Le bassin', -4, 3.6, 6, 3.4),
+    { stage: 9, name: 'La terrasse en bois', n: 4, truck: { type: 'flatbed', x: 7, load: 'boards' }, pose: 'hammer', at: [4.5, .3, 3.2], make: c => [0, 1, 2, 3].map(i => c.add(AT(BX(5, .2, .9, c.M.wood), 4.5, .1, 1.6 + i * .95))) },
+    PART.fence(10, 'La palissade de bambou', -13, -10, -13, 8, 6, 'green'),
+    PART.fence(11, 'La palissade (est)', 13, -10, 13, 8, 6, 'green'),
+    { stage: 12, name: 'Le jardin zen', n: 4, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [8, .2, -10], make: c => { const rk = tex(256, 192, (g, w, h) => { g.fillStyle = '#ece0c4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#cdbd98'; g.lineWidth = 2; for (let y = 6; y < h; y += 9) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() } }); return [c.add(AT(BX(6, .1, 3.6, STD(0xffffff, { map: rk, r: 1 })), 8, .05, -10.5)), ...[[6.6, -10.8], [9, -10], [10, -11.2]].map(([x, z], i) => c.add(AT(MS(blobGeo(.4 + i * .1, { detail: 1, amp: .3, sy: .7, dark: 0x5a5650, light: 0x9a948a, seed: i }), Object.assign(STD(0xffffff, { r: .9 }), { vertexColors: true })), x, .25, z)))] } },
+    PART.fountain(13, 'La fontaine', 8, 6, 1.4),
+    PART.lamps(14, 'Les lanternes', [[-1.8, 6], [1.8, 6], [-1.8, 9.5], [1.8, 9.5]]),
+    PART.plants(15, 'Les bambous', [[-11, 2], [-11, -3], [11, 2], [11, -3]], { potColor: 0x3a3226 }),
+    PART.path(16, 'Le chemin de pierres', 0, 1.6, 14, 1.8),
+    PART.benches(17, 'Les bancs de repos', [[4.5, 7.5], [-4.5, 8]]),
+    PART.trees(18, 'Les arbres', [[-10, 9], [10, 10]], 'olive'),
+    PART.sign(19, 'L\'enseigne', 'SOINS · ÉVEIL', 0, 4.8, -.8, 0, { w: 4.5, bg: '#3a6a4a', fg: '#f3efe6' }),
+    PART.bunting(20, -6, 6, 4.4, -.6)] });
+
+// ── LOISIRS · Salle de concert : grande salle, toit courbe, écran géant, projecteurs, marquise
+defineKind('concert', { label: 'Salle de concert', the: 'la salle de concert', sign: 'CONCERT', signBg: '#3a1a5a', zone: 'leisure', intro: ['Le terrain', 'Une parcelle attend sa salle de concert'],
+  visitors: () => [0, 1, 2, 3, 4].map(i => ({ path: [[2 + i * 1.5, 17], [(i - 2) * 1.2, 13.6], [(i - 2) * .6, 1.6]], enter: true, delay: i * 2.5 })),
+  parts: [PART.stakes(1, 0, -4, 18, 11), PART.pit(2, 0, -4, 18, 11), PART.slab(3, 0, -4, 18.4, 11.4, 'dark'),
+    PART.walls(4, 'Les murs de la salle', 0, -4.5, 18, 10, .4, 3.4, 'studioM', { door: 6, lintel: false }),
+    PART.walls(5, 'La hauteur de la salle', 0, -4.5, 18, 10, 3.8, 3.6, 'studioM', { scaf: [{ x: 0, z: 1.3, w: 17, H: 4.2, lv: 1 }], spots: [{ sc: 0, lx: -5, lv: 1, pose: 'hammer', f: [-5, .5] }, { sc: 0, lx: 5, lv: 1, pose: 'hammer', f: [5, .5] }, [11, -2, 'reach', 9, -4]] }),
+    { stage: 6, name: 'Le toit courbe', n: 6, truck: { type: 'flatbed', x: 7, load: 'panels' }, crane: true, at: [0, 8.5, -4.5], spots: [[11, -2, 'reach', 0, -4.5], [-11, -2, 'reach', 0, -4.5]], make: c => { const g = c.grp(0, 7.4, -4.5), m = MS(new T3.CylinderGeometry(5.4, 5.4, 18.4, 28, 1, true, -Math.PI / 2.4, Math.PI / 1.2), c.M.silver); m.rotation.z = Math.PI / 2; m.scale.set(1, 1, .5); m.position.y = -3.3; g.add(m); return [c.add(g)] } },
+    { stage: 7, name: 'La marquise', n: 3, truck: { type: 'flatbed', x: 7, load: 'boards' }, crane: true, at: [0, 4, 1.8], spots: [[11, 2, 'reach', 0, 1]], make: c => [c.add(AT(BX(9, .5, 2.6, c.color(0x3a1a5a)), 0, 4, 1.8))] },
+    PART.sign(8, 'L\'enseigne lumineuse', 'CONCERT', 0, 4.6, 3.12, 0, { w: 6.5, bg: '#120a20', fg: '#ff7ad6' }),
+    PART.screen(9, 'L\'écran géant', 0, 8.6, .85, 8, 3.2, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#3a1a5a'); gr.addColorStop(1, '#ff7ad6'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 120px Georgia,serif'; g.fillText('CE SOIR', w / 2, h / 2 + 40) }, 0, { crane: true, spots: [[11, 2, 'reach', 0, 1]] }),
+    { stage: 10, name: 'Les portes', n: 3, truck: { type: 'flatbed', x: 7, load: 'panels' }, pose: 'reach', mode: 'pop', at: [0, 1.5, .5], make: c => [-2, 0, 2].map(x => c.add(AT(BX(1.7, 2.8, .08, c.M.win), x, 1.8, .55))) },
+    { stage: 11, name: 'Les projecteurs', n: 4, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, mode: 'pop', at: [0, 10, -2], spots: [[11, 2, 'reach', 0, -2]], make: c => [-6, -2, 2, 6].map((x, i) => { const g = c.grp(x, 10.4, -1); g.add(AT(CY(.3, .4, .6, c.M.dark, 10), 0, .3, 0)); const b = MS(new T3.CylinderGeometry(1.4, .2, 24, 12, 1, true), new T3.MeshBasicMaterial({ color: [0xff7ad6, 0x8ad0ff, 0xffd36a, 0x9aff8a][i], transparent: true, opacity: .14, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide }), false, false); b.position.y = 12; const pv = new T3.Group(); pv.add(b); g.add(pv); g.userData.onTick = t => { pv.rotation.z = Math.sin(t * .6 + i) * .5; pv.rotation.x = Math.cos(t * .4 + i) * .3 }; return c.add(g, true) }) },
+    PART.path(12, 'Le parvis', 0, 3.2, 14, 6, 'dark'),
+    { stage: 13, name: 'Les barrières', n: 4, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [0, .6, 7], make: c => [-3.5, 3.5].flatMap(x => [5.5, 9.5].map(z => { const g = c.grp(x, 0, z); BX(.06, .9, 3.6, c.M.silver, 0, .5, 0, g); [-1.7, 1.7].forEach(a => BX(.5, .05, .1, c.M.silver, 0, .03, a, g)); return c.add(g) })) },
+    { stage: 14, name: 'Le guichet', n: 2, truck: { type: 'flatbed', x: 7, load: 'blocks' }, pose: 'hammer', at: [8, 1.2, 4], make: c => [c.add(AT(BX(2.6, 2.4, 2, c.color(0x3a1a5a)), 8, 1.2, 4)), c.add(AT(BX(1.6, .8, .05, c.M.win), 8, 1.6, 5.02))] },
+    PART.flags(15, 'Les oriflammes', [[-8, 3], [8, 7], [-8, 8]], [0xff7ad6, 0x8ad0ff, 0xffd36a]),
+    PART.lamps(16, 'Les lampadaires', [[-5, 12], [5, 12]]),
+    PART.trees(17, 'Les palmiers', [[-11, 6], [11, 10]], 'palm'),
+    PART.plants(18, 'Les jardinières', [[-6, 4], [6, 4]], { flowers: [0xff7ad6, 0xf2c94c] }),
+    PART.benches(19, 'Les bancs', [[-8, 11.5], [8, 11.5]]),
+    PART.bunting(20, -8, 8, 6.2, 3.2)] });
+
+// ── TRAVAIL · Studio radio / podcast : petit studio, mât d'antenne en treillis, néon « ON AIR », parabole
+defineKind('radio', { label: 'Studio radio', the: 'le studio radio', sign: 'RADIO', signBg: '#6e1420', zone: 'work', intro: ['Le terrain', 'Une parcelle attend son studio de podcast'],
+  visitors: () => [0, 1].map(i => ({ path: [[4 + i, 17], [-2, 13.6], [-2.4, 1.6]], enter: true, delay: i * 5 })),
+  parts: [PART.stakes(1, -2, -3, 10, 8), PART.pit(2, -2, -3, 10, 8), PART.slab(3, -2, -3, 10.4, 8.4),
+    PART.walls(4, 'Les murs du studio', -2, -3.5, 10, 7, .4, 3.4, 'cream', { door: 2.4, lintel: false }),
+    PART.roof(5, 'Le toit', -2, -3.5, 10, 7, 3.8, 'flat', 'dark', { spots: [[5.5, 2, 'reach', -2, -3.5], [-9, 2, 'reach', -2, -3.5]] }),
+    PART.door(6, 'La porte', -2, .4, .02, 0, 0x6e1420),
+    PART.windows(7, 'La vitre de la cabine', [[-5.5, 2, .03, 0, 2.6, 1.3]]),
+    PART.sign(8, 'Le néon « ON AIR »', 'ON AIR', 1.2, 3, .12, 0, { w: 2.6, bg: '#2a0606', fg: '#ff3b3b' }),
+    { stage: 9, name: 'Le socle du mât', n: 3, truck: { type: 'mixer', x: 7 }, pose: 'kneel', at: [8, .4, -6], make: c => [c.add(AT(BX(3, .8, 3, c.M.stone), 8, .4, -6))] },
+    ...[0, 1, 2, 3].map(i => ({ stage: 10 + i, name: `Le mât d'antenne (${i + 1}/4)`, n: 3, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, at: [8, .8 + i * 4 + 2, -6], spots: [[11, -2, 'reach', 8, -6], [5, -2, 'reach', 8, -6]], make: c => { const g = c.grp(8, .8 + i * 4, -6), m = STD(i % 2 ? 0xf3efe6 : 0xb8322c, { r: .5, m: .3 }), s = 1 - i * .18; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => g.add(AT(CY(.06, .06, 4, m, 5), a * .7 * s, 2, b * .7 * s))); for (let k = 0; k < 4; k++) { const d = BX(1.4 * s, .05, .05, m, 0, k + .5, .7 * s, g); d.rotation.z = k % 2 ? .6 : -.6 } return [c.add(g)] } })),
+    { stage: 14, name: 'La balise', n: 1, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, mode: 'pop', at: [8, 17.4, -6], spots: [[11, -2, 'reach', 8, -6]], make: c => { const g = c.grp(8, 16.8, -6), b = MS(new T3.SphereGeometry(.25, 12, 10), STD(0xff3b3b, { e: 0xff3b3b, ei: 1.5 })); g.add(AT(CY(.05, .05, 1.2, c.M.silver, 5), 0, .6, 0)); b.position.y = 1.3; g.add(b); g.userData.onTick = t => { b.material.emissiveIntensity = Math.sin(t * 3) > 0 ? 1.8 : .2 }; return [c.add(g, true)] } },
+    { stage: 15, name: 'La parabole', n: 2, truck: { type: 'flatbed', x: 7, load: 'panels' }, crane: true, mode: 'pop', at: [-4, 5, -5], spots: [[5.5, 2, 'reach', -4, -5]], make: c => { const g = c.grp(-4, 4.1, -5); g.add(AT(MS(new T3.SphereGeometry(1.2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), c.M.white), 0, 1, 0).rotateX(-.7)); g.add(AT(CY(.08, .1, 1, c.M.dark, 6), 0, .5, 0)); return [c.add(g)] } },
+    PART.path(16, 'L\'allée', -2, .8, 14, 2),
+    PART.plants(17, 'Les bacs', [[-7.5, 1.5], [3.5, 1.5]]),
+    PART.benches(18, 'Le banc des invités', [[2, 6]]),
+    PART.lamps(19, 'Les réverbères', [[-4.5, 9], [.5, 11]]),
+    PART.bunting(20, -7, 3, 4.6, .6)] });
 
 /* ===== Le monde : une seule côte, une route, un ciel ; chaque chantier occupe sa parcelle ===== */
 // Abscisses des parcelles le long de la route (la première au centre, les suivantes de part et d'autre)

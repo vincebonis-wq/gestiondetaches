@@ -39,7 +39,14 @@ L'utilisateur attend un niveau très élevé. Chaque construction doit être **c
 `ctx.M` (matériaux), `ctx.add(obj, live)`, `ctx.grp(x, y, z)`. Le moteur génère les étapes, les livraisons, les
 échafaudages, la grue, les visiteurs et l'inauguration. Boîte à pièces réutilisables : `PART.stakes / pit / slab / walls / roof / windows / door / sign / benches / lamps / plants / path / bunting`.
 Modèles : travail `bookshop` (librairie), `studio` (studio vidéo) ; loisirs `bandstand` (kiosque à musique), `hanging` (jardin suspendu) ;
-autres : `lighthouse` (phare), `observatory` (observatoire). Préciser `zone: 'work' | 'leisure'`.
+autres : `lighthouse` (phare), `observatory` (observatoire) ; travail `academy` (académie), `agency` (agence), `radio` (studio radio/podcast) ;
+loisirs `spa` (centre de soins), `concert` (salle de concert) ; trophée générique `goal` et `defineGoal(id, { label, unit, count, goal, money, color })`.
+Pièces : `PART.columns / colRing / stairs / fountain / statue / fence / trees / tower / arch / screen (image) / glassFacade / pool / flags /
+solar / counter (cases cochées) / goalStele (voile lié à l'avancement) / medalWall (un médaillon par case)`. Préciser `zone: 'work' | 'leisure'`.
+
+## Outils et recettes
+Voir `docs/RECETTES.md` : `tools/data.py` (tâches, sous-objectifs, constructions dans les données), `tools/embed_image.py` (image → texture),
+`tests/snap.js` (capture d'une construction), `tests/click.js` (cocher une case sur les vraies données), `tests/audit.js`.
 
 ## Quartiers
 Rangée côté mer = quartier du travail, rangée d'en face = quartier des loisirs (`zoneOf(projet)`, réglable dans la fiche projet).
