@@ -44,7 +44,10 @@ autres : `lighthouse` (phare), `observatory` (observatoire). Préciser `zone: 'w
 ## Quartiers
 Rangée côté mer = quartier du travail, rangée d'en face = quartier des loisirs (`zoneOf(projet)`, réglable dans la fiche projet).
 Une nouvelle construction prend une parcelle libre de son quartier. Chaque quartier a ses totems et sa promenade, qui se garnit
-(6 éléments + 4 par construction) : `World.buildZones / updateZones`.
+(6 éléments + 4 par construction, du centre vers les bouts) : `World.buildZones / updateZones`.
+Agrandissement : terrains réservés (`SLOTS[i].ext`) au bout de chaque quartier ; chaque quartier garde une parcelle libre
+d'avance (`OPEN_EXT`, calculé dans `siteSlots`). L'utilisateur choisit la parcelle dans la fiche tâche (« Emplacement ») ;
+changer de parcelle fait déménager la construction (reconstruite à sa place, avancement conservé).
 
 ## Feuille de route
 - Fait : grue mobile (`sp.crane`), visiteurs des constructions finies (`VISITORS`, `visitors`), gabarit `defineKind`,
