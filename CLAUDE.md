@@ -49,6 +49,11 @@ Agrandissement : terrains réservés (`SLOTS[i].ext`) au bout de chaque quartier
 d'avance (`OPEN_EXT`, calculé dans `siteSlots`). L'utilisateur choisit la parcelle dans la fiche tâche (« Emplacement ») ;
 changer de parcelle fait déménager la construction (reconstruite à sa place, avancement conservé).
 
+## Sauvegardes
+Une copie par jour (`maybeBackup`) : en ligne dans `data/users/<id>/backup-AAAA-MM-JJ` (index `data/users/<id>/backups`, 10 gardées)
+et sur l'appareil (`localStorage <KEY>.bk`, 5 gardées). Bouton « Sauvegardes » en bas de page : liste, « Sauvegarder maintenant »,
+restauration en un clic (l'état actuel est sauvegardé avant, libellé « avant restauration »).
+
 ## Feuille de route
 - Fait : grue mobile (`sp.crane`), visiteurs des constructions finies (`VISITORS`, `visitors`), gabarit `defineKind`,
   phare et observatoire, librairie, studio, kiosque, jardin suspendu, quartiers travail/loisirs, démarche naturelle.

@@ -166,6 +166,9 @@ details.done-sec summary{cursor:pointer;color:var(--muted);font-weight:600;margi
 .site-cam button{background:rgba(20,26,25,.72);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;min-width:32px;height:32px;padding:0 9px;font-size:16px;font-weight:700}
 .site-cam .site-follow{font-size:12px}
 .site-cam [hidden]{display:none}
+.bk-list{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto}
+.bk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.bk-row small{color:var(--muted)}
 .site-pad{position:absolute;z-index:1;left:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,32px);gap:4px}
 .site-pad button{background:rgba(20,26,25,.62);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;height:30px;font-size:13px;touch-action:none;user-select:none;-webkit-user-select:none}
 .site-pad button:active{background:rgba(217,166,64,.85)}
@@ -920,7 +923,7 @@ async function pushState() {
   sync.pushing = true; setSyncState('saving');
   try {
     await sync.ref.set({ json, savedAt: Date.now() });
-    sync.lastJson = json; setSyncMeta({ synced: true, dirty: false }); setSyncState('ok');
+    sync.lastJson = json; setSyncMeta({ synced: true, dirty: false }); setSyncState('ok'); if (sync.bkDay !== dayKey()) maybeBackup();
   } catch (e) {
     setSyncMeta({ ...syncMeta(), dirty: true });
     setSyncState('error', e && e.code === 'quota_exceeded' ? 'Espace en ligne plein : fais un export' : 'Synchronisation impossible pour le moment, réessai automatique');
@@ -962,12 +965,50 @@ async function initSync() {
     sync.ref = ref;
     if (pick) { adoptRemote(remote); setSyncMeta({ synced: true, dirty: false }); setSyncState('ok') } else await pushState();
   }
+  sync.store = store; sync.uid = uid; maybeBackup();
   // Les changements faits sur un autre appareil arrivent en direct
   ref.onSnapshot(s => {
     if (!s.exists || s.metadata.hasPendingWrites) return;
     const j = s.data().json;
     if (j && j !== sync.lastJson && !sync.pushing && !sync.pending) adoptRemote(j);
   }, () => setSyncState('error', 'Synchronisation interrompue : recharge la page'));
+}
+
+/* ---------- Sauvegardes : une copie par jour, en ligne (10 jours) et sur l'appareil, restaurable en un clic ---------- */
+const BK_MAX = 10, dayKey = () => isoDate(today0());
+function localBackup(label) { try { const L = JSON.parse(localStorage.getItem(KEY + '.bk') || '[]'), day = dayKey(); if (!label && L[0]?.day === day) return; L.unshift({ day, savedAt: Date.now(), json: JSON.stringify(db), label: label || '' }); localStorage.setItem(KEY + '.bk', JSON.stringify(L.slice(0, 5))) } catch (e) {} }
+async function maybeBackup(force, label) {
+  localBackup(force ? label : '');
+  if (!sync.store || !sync.uid) return; const day = dayKey(); if (!force && sync.bkDay === day) return;
+  try {
+    const idx = sync.store.doc(`data/users/${sync.uid}/backups`), s = await idx.get(), list = s.exists ? (s.data().list || []) : [];
+    if (!force && list.some(b => b.day === day && !b.label)) { sync.bkDay = day; return }
+    const id = 'backup-' + (force ? Date.now() : day), json = JSON.stringify(db);
+    await sync.store.doc(`data/users/${sync.uid}/${id}`).set({ json, savedAt: Date.now() });
+    list.unshift({ id, day, savedAt: Date.now(), open: db.tasks.filter(t => !t.done).length, done: db.tasks.filter(t => t.done).length, label: label || '' });
+    for (const b of list.splice(BK_MAX)) { try { await sync.store.doc(`data/users/${sync.uid}/${b.id}`).delete() } catch (e) {} }
+    await idx.set({ list }); sync.bkDay = day;
+  } catch (e) { console.warn('sauvegarde', e) }
+}
+async function openBackups() {
+  let online = []; try { if (sync.store && sync.uid) { const s = await sync.store.doc(`data/users/${sync.uid}/backups`).get(); online = s.exists ? (s.data().list || []) : [] } } catch (e) {}
+  let local = []; try { local = JSON.parse(localStorage.getItem(KEY + '.bk') || '[]') } catch (e) {}
+  const when = t => new Date(t).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const cnt = j => { try { const d = JSON.parse(j); return `${d.tasks.filter(t => !t.done).length} en cours, ${d.tasks.filter(t => t.done).length} terminées` } catch (e) { return '' } };
+  dlg.innerHTML = `<form class="modal" method="dialog"><h3>Sauvegardes</h3>
+    <p class="hint">Une copie de toutes tes données est faite chaque jour, automatiquement (les ${BK_MAX} derniers jours sont gardés en ligne). Restaurer remplace tes données actuelles, après les avoir elles-mêmes sauvegardées : tu peux toujours revenir en arrière.</p>
+    ${online.length ? `<div class="bk-list">${online.map(b => `<div class="bk-row"><div><b>${esc(when(b.savedAt))}</b>${b.label ? ` · <i>${esc(b.label)}</i>` : ''}<br><small>${b.open} tâches en cours, ${b.done} terminées</small></div><button type="button" class="btn small" data-action="bk-restore" data-id="${b.id}" data-src="online">Restaurer</button></div>`).join('')}</div>` : '<p class="hint">Aucune sauvegarde en ligne pour le moment (la première se fait à la prochaine synchronisation).</p>'}
+    ${local.length ? `<h4 style="margin:14px 0 6px">Sur cet appareil</h4><div class="bk-list">${local.map((b, i) => `<div class="bk-row"><div><b>${esc(when(b.savedAt))}</b>${b.label ? ` · <i>${esc(b.label)}</i>` : ''}<br><small>${cnt(b.json)}</small></div><button type="button" class="btn small" data-action="bk-restore" data-id="${i}" data-src="local">Restaurer</button></div>`).join('')}</div>` : ''}
+    <div class="modal-foot"><div class="right"><button type="button" class="btn primary" data-action="bk-now">Sauvegarder maintenant</button><button type="button" class="btn" data-action="close">Fermer</button></div></div></form>`;
+  if (!dlg.open) dlg.showModal();
+}
+async function restoreBackup(id, src) {
+  let json = null;
+  try { if (src === 'local') json = JSON.parse(localStorage.getItem(KEY + '.bk') || '[]')[+id]?.json; else { const s = await sync.store.doc(`data/users/${sync.uid}/${id}`).get(); json = s.exists ? s.data().json : null } } catch (e) {}
+  if (!json) return toast('Sauvegarde introuvable', 'Elle a peut-être été supprimée');
+  if (!(await ask('Restaurer cette sauvegarde ? Tes données actuelles seront d\'abord sauvegardées, tu pourras y revenir.', { ok: 'Restaurer' }))) return;
+  await maybeBackup(true, 'avant restauration');
+  adoptRemote(json); sync.lastJson = null; schedulePush(); dlg.close(); toast('Sauvegarde restaurée', 'Tes données ont été remplacées');
 }
 
 /* ---------- Dates & durées ---------- */
@@ -1060,6 +1101,7 @@ function render() {
       <span id="sync-state" data-state="${sync.state}">${esc(sync.msg || SYNC_TXT[sync.state])}</span>
       <button class="linkbtn" data-action="export">Exporter (sauvegarde)</button>
       <button class="linkbtn" data-action="import">Importer</button>
+      <button class="linkbtn" data-action="backups">Sauvegardes</button>
     </div>`;
   attachSite(); siteLayout();
 }
@@ -6737,6 +6779,9 @@ document.addEventListener('click', async e => {
       ui.project = db.projects[0]?.id || null; dlg.close(); return commit();
     }
     case 'close': return dlg.close();
+    case 'backups': return openBackups();
+    case 'bk-restore': return restoreBackup(el.dataset.id, el.dataset.src);
+    case 'bk-now': await maybeBackup(true, 'manuelle'); toast('Sauvegarde faite', ''); return openBackups();
     case 'export': {
       const json = JSON.stringify(db);
       if (!await ask('Voici ta sauvegarde. Copie-la et garde-la dans une note ou un fichier.', { input: json, area: true, ok: 'Copier' })) return;
