@@ -3425,7 +3425,9 @@ function regionOf(S, todo, p0, ea, eb, cur) {
   const ch = []; for (const [o, sg] of B) if (A.get(o) !== sg) ch.push(o); const set = new Set(ch);
   const tops = ch.filter(o => { for (let q = o.parent; q && q !== root; q = q.parent) if (set.has(q)) return false; return shown(o) });
   root.updateMatrixWorld(true); const inv = new T3.Matrix4().copy(root.matrixWorld).invert(), boxes = [];
-  for (const o of tops) { const b = new T3.Box3().setFromObject(o); if (b.isEmpty()) continue; b.applyMatrix4(inv); const sz = b.getSize(new T3.Vector3()); if (sz.x > 40 || sz.z > 40) continue; b.o = o; boxes.push(b) }
+  // la matière de la pièce, pas ses halos (faisceaux, lueurs additives qui s'étendent loin)
+  const solid = o => { const b = new T3.Box3(); o.traverse(m => { if (m.isMesh && m.visible && !(m.material && m.material.transparent && m.material.depthWrite === false)) b.expandByObject(m) }); return b.isEmpty() ? new T3.Box3().setFromObject(o) : b };
+  for (const o of tops) { const b = solid(o); if (b.isEmpty()) continue; b.applyMatrix4(inv); const sz = b.getSize(new T3.Vector3()); if (sz.x > 40 || sz.z > 40) continue; b.o = o; boxes.push(b) }
   cairnSet(todo, p0, cur); S.kindSync();
   if (!boxes.length) return null; const box = boxes.reduce((u, b) => u.union(b), new T3.Box3()); return { boxes, box, objs: boxes.map(b => b.o) };
 }
@@ -3507,7 +3509,7 @@ async function crewStage(S, todo, sp, go) {
       ...placers.map(([w, s]) => toPost(w, s).then(() => { w.pose = 'reach' })),
       ...carriers.map(async ([w, s], i) => { await fetch(w, s.carry, i + 2); await toPost(w, s); install(S, w); work(w, s) })
     ]);
-    let taken = 0, dep = 0;
+    let taken = 0, dep = 0, short = false;
     const step = async (pt) => { const e0 = dep / C; dep++; const e1 = dep / C; depositFx(S, pt, sp.fx); await S.anim(900, e => setE(lerp(e0, e1, e)), EZ.out) };
     const loop = async ([w, s], i) => {
       await S.wait(i * 450);
@@ -3517,7 +3519,7 @@ async function crewStage(S, todo, sp, go) {
         const R = regionOf(S, todo, p0, (b - 1) / C, b / C, cur), atScaf = bx => scs.some(g => { const q = new T3.Box3().setFromObject(g).applyMatrix4(new T3.Matrix4().copy(S.scene.matrixWorld).invert()).expandByScalar(2); return bx.min.x < q.max.x && bx.max.x > q.min.x && bx.min.z < q.max.z && bx.max.z > q.min.z });
         const up = R ? R.boxes.filter(atScaf) : [], low = R ? R.boxes.filter(bx => !atScaf(bx)) : [];
         const pl = placers.length && (!R || !low.length) ? placers[(b - 1) % placers.length] : null;
-        if (!await fetch(w, T.load, i)) break;
+        if (!await fetch(w, T.load, i)) { short = true; break }
         if (pl) {
           // au pied de l'échafaudage : le bloc monte au treuil jusqu'au plancher de celui qui le pose
           const [pw, ps] = pl, g = scs[ps.sc], u = g.userData, [fx2, fz2] = scafPt(g, u.rx, u.d / 2 + 1.15), [rx, rz] = scafPt(g, u.rx, u.d / 2 + .45);
@@ -3534,7 +3536,7 @@ async function crewStage(S, todo, sp, go) {
           if (R) { const [x, z] = standAt(S, LB, [w.x, w.z], porters.filter(([q]) => q !== w).map(([q]) => [q.x, q.z]), R.objs); await go(S, w, x, z); tgt = boxPt(LB, w.x, w.z, w.y + 1.2); cairnFace(w, tgt[0], tgt[2]) }
           else { await toPost(w, s); const [x, z] = Array.isArray(s) ? s : [w.x, w.z], [fx, fz] = faceOf(s, x, z) || [w.x, w.z]; tgt = sp.at ? [at[0] + rnd(-1.2, 1.2), at[1], at[2] + rnd(-.4, .4)] : [lerp(w.x, fx, .65), w.y + .35, lerp(w.z, fz, .65)] }
           // les pièces se posent dans l'ordre (sinon la pièce d'un autre apparaîtrait ici)
-          while (dep < b - 1) await S.wait(120);
+          for (let t = 0; dep < b - 1 && !short && t < 150; t++) await S.wait(120);
           work(w, s); await moveTo(S, detach(S, w), tgt, 650, true);
           // ce qui avance en même temps sur l'échafaudage (ex. la pile de livres) : celui qui y est posté le pose, l'effet naît chez lui
           if (up.length && placers.length) { const [pw] = placers[(b - 1) % placers.length], ub = up[0]; pw.pose = 'hammer'; depositFx(S, boxPt(ub, pw.x, pw.z, pw.y + 1.1), sp.fx); S.wait(900).then(() => { if (pw.pose === 'hammer') pw.pose = 'reach' }) }
