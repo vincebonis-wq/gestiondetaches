@@ -41,13 +41,20 @@ L'utilisateur attend un niveau très élevé. Chaque construction doit être **c
 échafaudages, la grue, les visiteurs et l'inauguration. Boîte à pièces réutilisables : `PART.stakes / pit / slab / walls / roof / windows / door / sign / benches / lamps / plants / path / bunting`.
 Modèles : travail `bookshop` (librairie), `studio` (studio vidéo) ; loisirs `bandstand` (kiosque à musique), `hanging` (jardin suspendu) ;
 autres : `lighthouse` (phare), `observatory` (observatoire) ; travail `academy` (académie), `agency` (agence), `radio` (studio radio/podcast) ;
-loisirs `spa` (centre de soins), `concert` (salle de concert) ; sur mesure : `horspiste` (studio du podcast Hors-Piste, 52 facettes = 52 épisodes, logo `HP_LOGO`) ; trophée générique `goal` et `defineGoal(id, { label, unit, count, goal, money, color })`.
+loisirs `spa` (centre de soins), `concert` (salle de concert) ; sur mesure : `horspiste` (studio du podcast Hors-Piste, 52 facettes = 52 épisodes, logo `HP_LOGO`) ; `jung` (librairie C. G. Jung façon tour de Bollingen, vitrine de 18 livres, images du domaine public `JUNG_*`) ; trophée générique `goal` et `defineGoal(id, { label, unit, count, goal, money, color })`.
 Pièces : `PART.columns / colRing / stairs / fountain / statue / fence / trees / tower / arch / screen (image) / glassFacade / pool / flags /
 solar / counter (cases cochées) / goalStele (voile lié à l'avancement) / medalWall (un médaillon par case)`. Préciser `zone: 'work' | 'leisure'`.
 
 ## Outils et recettes
 Voir `docs/RECETTES.md` : `tools/data.py` (tâches, sous-objectifs, constructions dans les données), `tools/embed_image.py` (image → texture),
-`tests/snap.js` (capture d'une construction), `tests/walk.js` (planche du cycle de marche), `tests/click.js` (cocher une case sur les vraies données), `tests/audit.js`.
+`tests/snap.js` (capture d'une construction), `tests/walk.js` (planche du cycle de marche), `tests/cast.js` (planche des habitants), `tests/click.js` (cocher une case sur les vraies données), `tests/audit.js`.
+
+## L'Œuvre (notre univers)
+Le monde est celui du Grand Œuvre alchimique. Ouvriers = Compagnons de l'Œuvre (soleil d'or ☉ dans le dos, tenue aux couleurs
+du chantier : `LOOKS[kind].crew` via `crewLook`). Habitants et visiteurs ont l'allure du lieu (`LOOKS[kind].folk` via `folkLook` :
+`look: { glasses, beard, headphones, glow, hood, beret, robe, stars, book, staff, bald }`). Deux Alchimistes (un par quartier,
+`World.buildGuides / updateGuides`) se postent sur le trottoir devant le chantier affiché et lèvent leur bâton quand on y travaille.
+Toute nouvelle construction : prévoir son entrée dans `LOOKS`.
 
 ## Quartiers
 Rangée côté mer = quartier du travail, rangée d'en face = quartier des loisirs (`zoneOf(projet)`, réglable dans la fiche projet).
