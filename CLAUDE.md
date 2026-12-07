@@ -25,6 +25,7 @@ L'utilisateur attend un niveau très élevé. Chaque construction doit être **c
 7. Lisibilité : affiches, enseignes, compteurs bien visibles, rien de masqué par un pilier ou une marquise.
 
 ## Façon de travailler
+- Rendu : étalonnage dans le shader de contours (`uSat` vibrance, `uCon` contraste, `uTone` ombres froides/lumières chaudes, vignetage). Les lumières colorées vives (néons, faisceaux) : `toneMapped = false` sinon l'ACES les délave en blanc.
 - Toute nouvelle construction sur mesure passe par le moteur commun `crewStage` (livraisons, dépôts, échafaudages, treuil).
 - **Avant chaque publication** : `node tests/audit.js` (et `node tests/audit.js <kind>` pour une construction précise).
   Corriger tout ce qu'il signale. Vérifier visuellement au besoin (capture via CDP `Page.captureScreenshot` : les
@@ -40,13 +41,13 @@ L'utilisateur attend un niveau très élevé. Chaque construction doit être **c
 échafaudages, la grue, les visiteurs et l'inauguration. Boîte à pièces réutilisables : `PART.stakes / pit / slab / walls / roof / windows / door / sign / benches / lamps / plants / path / bunting`.
 Modèles : travail `bookshop` (librairie), `studio` (studio vidéo) ; loisirs `bandstand` (kiosque à musique), `hanging` (jardin suspendu) ;
 autres : `lighthouse` (phare), `observatory` (observatoire) ; travail `academy` (académie), `agency` (agence), `radio` (studio radio/podcast) ;
-loisirs `spa` (centre de soins), `concert` (salle de concert) ; trophée générique `goal` et `defineGoal(id, { label, unit, count, goal, money, color })`.
+loisirs `spa` (centre de soins), `concert` (salle de concert) ; sur mesure : `horspiste` (studio du podcast Hors-Piste, 52 facettes = 52 épisodes, logo `HP_LOGO`) ; trophée générique `goal` et `defineGoal(id, { label, unit, count, goal, money, color })`.
 Pièces : `PART.columns / colRing / stairs / fountain / statue / fence / trees / tower / arch / screen (image) / glassFacade / pool / flags /
 solar / counter (cases cochées) / goalStele (voile lié à l'avancement) / medalWall (un médaillon par case)`. Préciser `zone: 'work' | 'leisure'`.
 
 ## Outils et recettes
 Voir `docs/RECETTES.md` : `tools/data.py` (tâches, sous-objectifs, constructions dans les données), `tools/embed_image.py` (image → texture),
-`tests/snap.js` (capture d'une construction), `tests/click.js` (cocher une case sur les vraies données), `tests/audit.js`.
+`tests/snap.js` (capture d'une construction), `tests/walk.js` (planche du cycle de marche), `tests/click.js` (cocher une case sur les vraies données), `tests/audit.js`.
 
 ## Quartiers
 Rangée côté mer = quartier du travail, rangée d'en face = quartier des loisirs (`zoneOf(projet)`, réglable dans la fiche projet).
