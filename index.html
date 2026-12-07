@@ -3529,7 +3529,8 @@ async function crewStage(S, todo, sp, go) {
           pw.pose = 'hammer'; await moveTo(S, m, tgt, 450, true); await step(tgt); await S.wait(350); pw.pose = 'reach';
         } else {
           // posé directement là où l'ouvrage avance
-          const LB = low.length ? low.reduce((u, x) => u.union(x), new T3.Box3()) : R && R.box; let tgt;
+          // plusieurs éléments avancent ensemble : on va au plus proche (jamais au milieu de l'ensemble, où il n'y a rien)
+          const dB = x => { const c = x.getCenter(new T3.Vector3()); return Math.hypot(c.x - w.x, c.z - w.z) }, LB = low.length ? low.reduce((a2, x) => dB(x) < dB(a2) ? x : a2) : R && (R.boxes.length > 1 ? R.boxes.reduce((a2, x) => dB(x) < dB(a2) ? x : a2) : R.box); let tgt;
           if (R) { const [x, z] = standAt(S, LB, [w.x, w.z], porters.filter(([q]) => q !== w).map(([q]) => [q.x, q.z]), R.objs); await go(S, w, x, z); tgt = boxPt(LB, w.x, w.z, w.y + 1.2); cairnFace(w, tgt[0], tgt[2]) }
           else { await toPost(w, s); const [x, z] = Array.isArray(s) ? s : [w.x, w.z], [fx, fz] = faceOf(s, x, z) || [w.x, w.z]; tgt = sp.at ? [at[0] + rnd(-1.2, 1.2), at[1], at[2] + rnd(-.4, .4)] : [lerp(w.x, fx, .65), w.y + .35, lerp(w.z, fz, .65)] }
           // les pièces se posent dans l'ordre (sinon la pièce d'un autre apparaîtrait ici)
