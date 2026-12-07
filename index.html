@@ -3537,6 +3537,8 @@ async function crewStage(S, todo, sp, go) {
           else { await toPost(w, s); const [x, z] = Array.isArray(s) ? s : [w.x, w.z], [fx, fz] = faceOf(s, x, z) || [w.x, w.z]; tgt = sp.at ? [at[0] + rnd(-1.2, 1.2), at[1], at[2] + rnd(-.4, .4)] : [lerp(w.x, fx, .65), w.y + .35, lerp(w.z, fz, .65)] }
           // les pièces se posent dans l'ordre (sinon la pièce d'un autre apparaîtrait ici)
           for (let t = 0; dep < b - 1 && !short && t < 150; t++) await S.wait(120);
+          // au moment de poser : la pièce qui va vraiment changer ; si ce n'est pas celle devant lui, il se décale jusqu'à elle
+          if (R) { const R2 = regionOf(S, todo, p0, dep / C, (dep + 1) / C, cur); if (R2) { const nb = R2.boxes.reduce((a2, x) => dB(x) < dB(a2) ? x : a2), q = boxPt(nb, w.x, w.z, w.y + 1.2); if (Math.hypot(q[0] - tgt[0], q[2] - tgt[2]) > 1.2) { const [x, z] = standAt(S, nb, [w.x, w.z], porters.filter(([o]) => o !== w).map(([o]) => [o.x, o.z]), R2.objs); await go(S, w, x, z); tgt = boxPt(nb, w.x, w.z, w.y + 1.2); cairnFace(w, tgt[0], tgt[2]) } } }
           work(w, s); await moveTo(S, detach(S, w), tgt, 650, true);
           // ce qui avance en même temps sur l'échafaudage (ex. la pile de livres) : celui qui y est posté le pose, l'effet naît chez lui
           if (up.length && placers.length) { const [pw] = placers[(b - 1) % placers.length], ub = up[0]; pw.pose = 'hammer'; depositFx(S, boxPt(ub, pw.x, pw.z, pw.y + 1.1), sp.fx); S.wait(900).then(() => { if (pw.pose === 'hammer') pw.pose = 'reach' }) }
