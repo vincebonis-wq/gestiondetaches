@@ -3389,7 +3389,7 @@ function scafMesh(w, H, lv, d = 1.3) {
 }
 function scafAdd(S, s) {
   const g = scafMesh(s.w, s.H, s.lv || Math.max(1, Math.round(s.H / 2.6)), s.d); g.position.set(s.x, s.y || 0, s.z); g.rotation.y = s.ry || 0; g.scale.y = .01; S.scene.add(g);
-  g.userData.base = s.y || 0; g.userData.ready = S.anim(2200, e => { g.scale.y = Math.max(.01, e) }, EZ.out); return g;
+  g.userData.base = s.y || 0; g.userData.gauge = true; /* outillage, pas une pièce de l'ouvrage */ g.userData.ready = S.anim(2200, e => { g.scale.y = Math.max(.01, e) }, EZ.out); return g;
 }
 const scafRemove = (S, g) => S.anim(1600, e => { g.scale.y = Math.max(.01, 1 - e) }, EZ.in).then(() => S.scene.remove(g));
 const scafPt = (g, lx, lz) => { const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y); return [g.position.x + lx * c + lz * s, g.position.z - lx * s + lz * c] };
@@ -3418,8 +3418,8 @@ async function scafDown(S, w, g) {
 // c'est là qu'on se poste, là que le bloc arrive, là que l'effet se produit. Valable pour toutes les constructions.
 function regionOf(S, todo, p0, ea, eb, cur) {
   const root = S.scene, k = S.h.k || {}, skip = new Set();
-  [...(k.crew || []), ...(S.workers || []), ...(S.residents || [])].forEach(w => skip.add(w.g)); (S.vehicles || []).forEach(v => skip.add(v.g)); if (k.mcrane) skip.add(k.mcrane.g || k.mcrane);
-  const snap = () => { const m = new Map(), walk = o => { if (skip.has(o) || o.isLight || o.isPoints || o.isSprite) return; m.set(o, `${o.visible}|${o.scale.x.toFixed(3)},${o.scale.y.toFixed(3)},${o.scale.z.toFixed(3)}|${o.position.x.toFixed(2)},${o.position.y.toFixed(2)},${o.position.z.toFixed(2)}`); for (const c of o.children) walk(c) }; root.children.forEach(walk); return m };
+  [...(k.crew || []), ...(k.guests || []), ...(S.workers || []), ...(S.residents || [])].forEach(w => skip.add(w.g)); (S.vehicles || []).forEach(v => skip.add(v.g)); if (k.mcrane) skip.add(k.mcrane.g || k.mcrane);
+  const snap = () => { const m = new Map(), walk = o => { if (skip.has(o) || o.userData.gauge || o.isLight || o.isPoints || o.isSprite) return; m.set(o, `${o.visible}|${o.scale.x.toFixed(3)},${o.scale.y.toFixed(3)},${o.scale.z.toFixed(3)}|${o.position.x.toFixed(2)},${o.position.y.toFixed(2)},${o.position.z.toFixed(2)}`); for (const c of o.children) walk(c) }; root.children.forEach(walk); return m };
   const shown = o => { for (let q = o; q && q !== root; q = q.parent) if (!q.visible) return false; return true };
   cairnSet(todo, p0, ea); S.kindSync(); const A = snap(); cairnSet(todo, p0, eb); S.kindSync(); const B = snap();
   const ch = []; for (const [o, sg] of B) if (A.get(o) !== sg) ch.push(o); const set = new Set(ch);
@@ -3512,7 +3512,11 @@ async function crewStage(S, todo, sp, go) {
     const loop = async ([w, s], i) => {
       await S.wait(i * 450);
       while (taken < C) {
-        taken++; const b = taken, pl = placers.length ? placers[(b - 1) % placers.length] : null;
+        taken++; const b = taken;
+        // où va ce bloc ? la pièce qui change : sur l'échafaudage (treuil) ou au sol (on l'y apporte directement)
+        const R = regionOf(S, todo, p0, (b - 1) / C, b / C, cur), atScaf = bx => scs.some(g => { const q = new T3.Box3().setFromObject(g).applyMatrix4(new T3.Matrix4().copy(S.scene.matrixWorld).invert()).expandByScalar(2); return bx.min.x < q.max.x && bx.max.x > q.min.x && bx.min.z < q.max.z && bx.max.z > q.min.z });
+        const up = R ? R.boxes.filter(atScaf) : [], low = R ? R.boxes.filter(bx => !atScaf(bx)) : [];
+        const pl = placers.length && (!R || !low.length) ? placers[(b - 1) % placers.length] : null;
         if (!await fetch(w, T.load, i)) break;
         if (pl) {
           // au pied de l'échafaudage : le bloc monte au treuil jusqu'au plancher de celui qui le pose
@@ -3525,12 +3529,15 @@ async function crewStage(S, todo, sp, go) {
           pw.pose = 'hammer'; await moveTo(S, m, tgt, 450, true); await step(tgt); await S.wait(350); pw.pose = 'reach';
         } else {
           // posé directement là où l'ouvrage avance
-          const R = regionOf(S, todo, p0, (b - 1) / C, b / C, cur); let tgt;
-          if (R) { const [x, z] = standAt(S, R.box, [w.x, w.z], porters.filter(([q]) => q !== w).map(([q]) => [q.x, q.z]), R.objs); await go(S, w, x, z); tgt = boxPt(R.box, w.x, w.z, w.y + 1.2); cairnFace(w, tgt[0], tgt[2]) }
+          const LB = low.length ? low.reduce((u, x) => u.union(x), new T3.Box3()) : R && R.box; let tgt;
+          if (R) { const [x, z] = standAt(S, LB, [w.x, w.z], porters.filter(([q]) => q !== w).map(([q]) => [q.x, q.z]), R.objs); await go(S, w, x, z); tgt = boxPt(LB, w.x, w.z, w.y + 1.2); cairnFace(w, tgt[0], tgt[2]) }
           else { await toPost(w, s); const [x, z] = Array.isArray(s) ? s : [w.x, w.z], [fx, fz] = faceOf(s, x, z) || [w.x, w.z]; tgt = sp.at ? [at[0] + rnd(-1.2, 1.2), at[1], at[2] + rnd(-.4, .4)] : [lerp(w.x, fx, .65), w.y + .35, lerp(w.z, fz, .65)] }
           // les pièces se posent dans l'ordre (sinon la pièce d'un autre apparaîtrait ici)
           while (dep < b - 1) await S.wait(120);
-          work(w, s); await moveTo(S, detach(S, w), tgt, 650, true); await step(tgt); await S.wait(500); w.pose = null;
+          work(w, s); await moveTo(S, detach(S, w), tgt, 650, true);
+          // ce qui avance en même temps sur l'échafaudage (ex. la pile de livres) : celui qui y est posté le pose, l'effet naît chez lui
+          if (up.length && placers.length) { const [pw] = placers[(b - 1) % placers.length], ub = up[0]; pw.pose = 'hammer'; depositFx(S, boxPt(ub, pw.x, pw.z, pw.y + 1.1), sp.fx); S.wait(900).then(() => { if (pw.pose === 'hammer') pw.pose = 'reach' }) }
+          await step(tgt); await S.wait(500); w.pose = null;
         }
       }
     };
@@ -3543,13 +3550,15 @@ async function crewStage(S, todo, sp, go) {
     if (R) { const taken = []; ws.forEach(([w, s], i) => { if (!Array.isArray(s) || s[5]) return; const bx = R.boxes.length > 1 ? R.boxes[i % R.boxes.length] : R.box, [x, z] = standAt(S, bx, Array.isArray(s) ? [s[0], s[1]] : [w.x, w.z], taken, R.objs), c = boxPt(bx, x, z, 0); taken.push([x, z]); ws[i] = [w, [x, z, s[2], c[0], c[2]]] }) }
     const here = []; const posts = ws.map(([w, s], i) => S.wait(i * 350).then(async () => { if (carriers.some(c => c[0] === w)) await fetch(w, s.carry, i); await toPost(w, s); install(S, w); work(w, s); here.push(w) }));
     // pour chaque huitième de l'animation : la pièce qui change à ce moment-là (l'effet naît dessus)
-    const win = R ? [...Array(8)].map((_, t) => { const r = R.boxes.length > 1 ? regionOf(S, todo, p0, t / 8, (t + 1) / 8, cur) : null; return r ? r.box : R.box }) : null;
+    // (une pièce qui grandit : sa taille à ce moment-là ; un huitième sans changement : la dernière pièce posée)
+    const win = R ? [...Array(8)].map((_, t) => { const r = regionOf(S, todo, p0, t / 8, (t + 1) / 8, cur); return r ? r.box : null }) : null;
+    if (win) { for (let t = 1; t < 8; t++) win[t] = win[t] || win[t - 1]; for (let t = 6; t >= 0; t--) win[t] = win[t] || win[t + 1]; if (!win[0]) win.fill(R.box) }
     await Promise.race(posts); let tick = 0;
     await S.anim(sp.ms * Math.max(.3, Math.min(1, (f1 - f0) * 1.2 + .15)), e => {
       setE(e); ws.forEach(([w]) => { if (w.pose === 'dig') w.dp = (e * 9 + w.seed) % 1 });
       // l'effet naît sous l'outil d'un ouvrier arrivé à son poste (jamais chez celui qui marche encore)
       if (e * 8 > tick && here.length) {
-        const bx = win && win[Math.min(7, tick)]; tick++;
+        const bx = win && win[Math.min(7, tick)]; tick = Math.floor(e * 8) + 1; // un seul effet même si l'on rattrape du retard
         if (bx) { const c = bx.getCenter(new THREE.Vector3()), rw = here.reduce((a, w) => Math.hypot(w.x - c.x, w.z - c.z) < Math.hypot(a.x - c.x, a.z - c.z) ? w : a); depositFx(S, boxPt(bx, rw.x, rw.z, rw.y + .4), sp.fx, at) }
         else { const rw = here[(Math.random() * here.length) | 0]; depositFx(S, [rw.x + Math.sin(rw.tyaw) * .8, rw.y + .4, rw.z + Math.cos(rw.tyaw) * .8], sp.fx, at) }
       }
@@ -3958,7 +3967,7 @@ Object.assign(Site3D.prototype, {
     const pt = tex(512, 220, (g, w, h) => { g.fillStyle = '#121216'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b040'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#e8c56a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 28px Georgia,serif'; g.fillText('OBJECTIF · 100 ' + C.unit, w / 2, 50); g.font = '700 96px Georgia,serif'; g.fillText(C.goal, w / 2, 142) });
     const pm = STD(0xffffff, { map: pt, r: .4, e: 0xffffff, ei: .15 }); pm.emissiveMap = pt; BX(3.3, 1.42, .05, pm, 0, 1.15, .2, k.stele);
     k.cloth = new T3.Group(); k.cloth.position.set(1.72, 1.15, .27); k.stele.add(k.cloth); BX(3.44, 1.52, .06, STD(0x8e0f22, { r: .95 }), -1.72, 0, 0, k.cloth);
-    k.edge = BX(.07, 1.6, .1, gold, 0, 1.15, .29, k.stele);
+    k.edge = BX(.07, 1.6, .1, gold, 0, 1.15, .29, k.stele); k.cloth.userData.gauge = k.edge.userData.gauge = true; // jauges : elles bougent à chaque case, ce ne sont pas des pièces posées
     // le tableau des ventes (compteur et chiffre d'affaires)
     k.board = grp(cx + sd * 4.6, 0, cz + 10.4); [-1.3, 1.3].forEach(x => k.board.add(AT(CY(.08, .08, 2.6, black, 8), x, 1.3, 0)));
     k.cv = document.createElement('canvas'); k.cv.width = 512; k.cv.height = 256; k.cvT = new T3.CanvasTexture(k.cv); k.cvT.encoding = T3.sRGBEncoding;
@@ -4011,7 +4020,7 @@ Object.assign(Site3D.prototype, {
     }
     // les flambeaux, le tapis rouge, les projecteurs, l'arche d'entrée, les mortiers
     const fl = STD(0xffb040, { e: 0xff7010, ei: 1.4, r: .5 });
-    k.torches = [-2.2, 2.2].map(x => { const g = grp(cx + x, 0, cz + 5.2); g.add(AT(CY(.08, .12, 1.4, gold, 8), 0, .7, 0)); g.add(AT(CY(.42, .25, .4, gold, 14), 0, 1.55, 0)); const f = new T3.Group(); f.position.y = 1.75; g.add(f); [[0, 0, .9], [.14, .08, .6], [-.12, -.08, .7]].forEach(([a, b, h]) => { const c = MS(new T3.ConeGeometry(.2, h, 8), fl, false, false); c.position.set(a, h / 2, b); f.add(c) }); g.userData.f = f; return g });
+    k.torches = [-2.2, 2.2].map(x => { const g = grp(cx + x, 0, cz + 5.2); g.add(AT(CY(.08, .12, 1.4, gold, 8), 0, .7, 0)); g.add(AT(CY(.42, .25, .4, gold, 14), 0, 1.55, 0)); const f = new T3.Group(); f.userData.gauge = true; f.position.y = 1.75; g.add(f); [[0, 0, .9], [.14, .08, .6], [-.12, -.08, .7]].forEach(([a, b, h]) => { const c = MS(new T3.ConeGeometry(.2, h, 8), fl, false, false); c.position.set(a, h / 2, b); f.add(c) }); g.userData.f = f; return g });
     k.carpet = grp(cx, 0, cz + 4.4); BX(2, .03, 9.2, red, 0, .03, 4.6, k.carpet);
     k.ropes = grp(cx, 0, cz); for (const x of [-1.35, 1.35]) { for (let z = 5.4; z <= 11.4; z += 2) { k.ropes.add(AT(CY(.06, .09, 1, gold, 8), x, .5, z)); k.ropes.add(AT(MS(new T3.SphereGeometry(.1, 8, 6), gold), x, 1.02, z)) } BX(.05, .05, 6, red, x, .9, 8.4, k.ropes) }
     const bmM = () => new T3.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide });
@@ -4500,7 +4509,7 @@ Object.assign(PART, {
   // la stèle de l'objectif : gravée puis voilée de velours ; le voile glisse avec l'avancement
   goalStele: (stage, name, x, z, line1, line2, ry = 0) => ({ stage, name, n: 2, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [x, 1, z],
     make: c => { const g = c.grp(x, 0, z); g.rotation.y = ry; BX(4, .3, 1, c.M.stone, 0, .15, 0, g); BX(3.6, 1.7, .35, c.M.dark, 0, 1.15, 0, g); const pt = tex(512, 220, (x2, w, h) => { x2.fillStyle = '#121216'; x2.fillRect(0, 0, w, h); x2.strokeStyle = '#e0b040'; x2.lineWidth = 8; x2.strokeRect(8, 8, w - 16, h - 16); x2.fillStyle = '#e8c56a'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.font = '600 28px Georgia,serif'; x2.fillText(line1, w / 2, 52); x2.font = '700 88px Georgia,serif'; x2.fillText(line2, w / 2, 140) }); const pm = STD(0xffffff, { map: pt, r: .4, e: 0xffffff, ei: .15 }); pm.emissiveMap = pt; BX(3.3, 1.42, .05, pm, 0, 1.15, .2, g);
-      const cloth = new T3.Group(); cloth.position.set(1.72, 1.15, .27); g.add(cloth); BX(3.44, 1.52, .06, STD(0x8e0f22, { r: .95 }), -1.72, 0, 0, cloth); const edge = BX(.07, 1.6, .1, c.M.gold, 0, 1.15, .29, g);
+      const cloth = new T3.Group(); cloth.position.set(1.72, 1.15, .27); g.add(cloth); BX(3.44, 1.52, .06, STD(0x8e0f22, { r: .95 }), -1.72, 0, 0, cloth); const edge = BX(.07, 1.6, .1, c.M.gold, 0, 1.15, .29, g); cloth.userData.gauge = edge.userData.gauge = true;
       g.userData.onSync = (S, P) => { let D = 0; for (let i = 1; i <= 20; i++) D += P(i); const r = clamp01(D / 20); cloth.scale.x = Math.max(.002, 1 - r); edge.position.x = 1.72 - 3.44 * (1 - r); edge.visible = r < 1 }; return [c.add(g, true)] } }),
   // le mur de médaillons : un par case cochée de la tâche
   medalWall: (stage, name, x, z, title = 'LE MUR DES 100', count = 100) => ({ stage, name, n: 6, truck: { type: 'flatbed', x: 7, load: 'blocks' }, at: [x, 4.5, z], scaf: [{ x, z: z + 1, w: 9, H: 7.5, lv: 3 }], spots: [{ sc: 0, lx: -3, lv: 1, pose: 'hammer' }, { sc: 0, lx: 0, lv: 2, pose: 'hammer' }, { sc: 0, lx: 3, lv: 3, pose: 'reach' }],
