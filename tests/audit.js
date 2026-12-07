@@ -30,6 +30,11 @@ try { THREE_JS = THREE_JS || require.resolve('three/build/three.min.js') } catch
       const A = window._a = { stage: 0, issues: [], scaf: {}, trucks: {}, under: 0 };
       const note = m => { if (A.issues.length < 60 && !A.issues.includes(m)) A.issues.push(m) };
       const sa = window.scafAdd; window.scafAdd = (S2, s) => { A.scaf[A.stage] = (A.scaf[A.stage] || 0) + 1; return sa(S2, s) };
+      // chaque effet de pose doit se produire là où la pièce change réellement (sinon : « on creuse ici, ça apparaît ailleurs »)
+      const root = S.scene, sig = () => { const m = new Map(), k = S.h.k || {}, skip = new Set([...(k.crew || []), ...S.workers].map(w => w.g)); const walk = o => { if (skip.has(o) || o.isLight || o.isPoints || o.isSprite || S.vehicles.some(v => v.g === o)) return; m.set(o, `${o.visible}|${o.scale.x.toFixed(3)},${o.scale.y.toFixed(3)},${o.scale.z.toFixed(3)}|${o.position.x.toFixed(2)},${o.position.y.toFixed(2)},${o.position.z.toFixed(2)}`); o.children.forEach(walk) }; root.children.forEach(walk); return m };
+      const dfx = window.depositFx; window.depositFx = (S2, pt, fx, ...r) => { if (S2 === S) { const A0 = sig(), t0 = S.t, st = A.stage; const iv = setInterval(() => { if (S.t < t0 + 1.2) return; clearInterval(iv); const B = sig(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(); let best = 1e9, any = false;
+          for (const [o, g] of B) { if (A0.get(o) === g || !o.visible) continue; const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) continue; b.applyMatrix4(inv); const sz = b.getSize(new THREE.Vector3()); if (sz.x > 40 || sz.z > 40) continue; any = true; const dx = Math.max(b.min.x - pt[0], 0, pt[0] - b.max.x), dz = Math.max(b.min.z - pt[2], 0, pt[2] - b.max.z); best = Math.min(best, Math.hypot(dx, dz)) }
+          if (any && best > 2.5) note(`effet de pose à ${best.toFixed(1)} m de la pièce qui change (étape ${st})`) }, 30) } return dfx(S2, pt, fx, ...r) };
       const ar = S.arrive.bind(S); S.arrive = (type, x, o) => { if (type === 'flatbed') A.trucks[A.stage] = (A.trucks[A.stage] || 0) + 1; return ar(type, x, o) };
       setInterval(() => {
         const k = S.h.k || {}, ws = [...(k.crew || []), ...S.workers];

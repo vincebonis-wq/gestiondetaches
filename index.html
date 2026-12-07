@@ -3414,6 +3414,34 @@ async function scafDown(S, w, g) {
   }); g.q = turn; await turn;
 }
 // une étape type : livraison (et déchargement), échafaudage, chacun à son poste (au sol ou en hauteur), travail, puis on redescend et on démonte
+// ── Où va ce bloc ? On regarde ce que la pose change réellement (la pièce qui apparaît, grandit ou se pose) :
+// c'est là qu'on se poste, là que le bloc arrive, là que l'effet se produit. Valable pour toutes les constructions.
+function regionOf(S, todo, p0, ea, eb, cur) {
+  const root = S.scene, k = S.h.k || {}, skip = new Set();
+  [...(k.crew || []), ...(S.workers || []), ...(S.residents || [])].forEach(w => skip.add(w.g)); (S.vehicles || []).forEach(v => skip.add(v.g)); if (k.mcrane) skip.add(k.mcrane.g || k.mcrane);
+  const snap = () => { const m = new Map(), walk = o => { if (skip.has(o) || o.isLight || o.isPoints || o.isSprite) return; m.set(o, `${o.visible}|${o.scale.x.toFixed(3)},${o.scale.y.toFixed(3)},${o.scale.z.toFixed(3)}|${o.position.x.toFixed(2)},${o.position.y.toFixed(2)},${o.position.z.toFixed(2)}`); for (const c of o.children) walk(c) }; root.children.forEach(walk); return m };
+  const shown = o => { for (let q = o; q && q !== root; q = q.parent) if (!q.visible) return false; return true };
+  cairnSet(todo, p0, ea); S.kindSync(); const A = snap(); cairnSet(todo, p0, eb); S.kindSync(); const B = snap();
+  const ch = []; for (const [o, sg] of B) if (A.get(o) !== sg) ch.push(o); const set = new Set(ch);
+  const tops = ch.filter(o => { for (let q = o.parent; q && q !== root; q = q.parent) if (set.has(q)) return false; return shown(o) });
+  root.updateMatrixWorld(true); const inv = new T3.Matrix4().copy(root.matrixWorld).invert(), boxes = [];
+  for (const o of tops) { const b = new T3.Box3().setFromObject(o); if (b.isEmpty()) continue; b.applyMatrix4(inv); const sz = b.getSize(new T3.Vector3()); if (sz.x > 40 || sz.z > 40) continue; b.o = o; boxes.push(b) }
+  cairnSet(todo, p0, cur); S.kindSync();
+  if (!boxes.length) return null; const box = boxes.reduce((u, b) => u.union(b), new T3.Box3()); return { boxes, box, objs: boxes.map(b => b.o) };
+}
+// une place debout à côté d'une pièce : dans la parcelle, hors des ouvrages déjà là, la plus proche de celui qui arrive
+function standAt(S, box, from, taken = [], excl = []) {
+  const flat = box.max.y < .3, m = flat && Math.min(box.max.x - box.min.x, box.max.z - box.min.z) > 1.6 ? -.55 : .75, x0 = box.min.x - m, x1 = box.max.x + m, z0 = box.min.z - m, z1 = box.max.z + m, pts = [];
+  const along = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.2)); for (let i = 0; i <= n; i++) pts.push([lerp(ax, bx, i / n), lerp(az, bz, i / n)]) };
+  along(x0, z1, x1, z1); along(x0, z0, x0, z1); along(x1, z0, x1, z1); along(x0, z0, x1, z0);
+  const root = S.scene, k = S.h.k || {}, skip = new Set([...(k.crew || []), ...(S.workers || [])].map(w => w.g)), inv = new T3.Matrix4().copy(root.matrixWorld).invert(), obs = [];
+  root.children.forEach(o => { if (!o.visible || skip.has(o) || excl.includes(o) || o.isLight || o.isPoints || o.isSprite || (S.vehicles || []).some(v => v.g === o)) return; const b = new T3.Box3().setFromObject(o); if (b.isEmpty()) return; b.applyMatrix4(inv); const sz = b.getSize(new T3.Vector3()); if (b.max.y < .55 || sz.x > 30 || sz.z > 30) return; obs.push(b.expandByScalar(.3)) });
+  const ok = ([x, z]) => x > -16.6 && x < 16.6 && z > -13.4 && z < 14.4 && !obs.some(b => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) && taken.every(([a, c]) => Math.hypot(a - x, c - z) > 1.1);
+  const c = pts.filter(ok).sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]));
+  return c[0] || pts.sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]))[0];
+}
+// le point de la pièce le plus proche (vers où l'on se tourne, où le bloc se pose)
+const boxPt = (box, x, z, y) => [Math.min(box.max.x, Math.max(box.min.x, x)), Math.min(box.max.y, Math.max(box.min.y + .12, y)), Math.min(box.max.z, Math.max(box.min.z, z))];
 async function crewStage(S, todo, sp, go) {
   const k = S.h.k, p0 = todo.map(d => d.it.p), f = sp.focus || [0, 4, 2, 52]; k.busy = true; k.laneZ = sp.lane; S.kindSync(); S.focus(...f);
   const T = sp.truck, stK = todo[0] ? +(Object.keys(S.items).find(i => S.items[i].includes(todo[0].it)) || 0) : 0;
@@ -3467,7 +3495,7 @@ async function crewStage(S, todo, sp, go) {
     const posts = ws.map(([w, s], i) => S.wait(i * 300).then(async () => { await toPost(w, s); w.pose = 'reach' }));
     let dep = 0;
     for (let i = 0; i < C; i++) {
-      const tgt = [at[0] + rnd(-.8, .8), at[1], at[2] + rnd(-.6, .6)];
+      const R = regionOf(S, todo, p0, dep / C, (dep + 1) / C, cur), tgt = R ? [(R.box.min.x + R.box.max.x) / 2, Math.max(.6, R.box.max.y), (R.box.min.z + R.box.max.z) / 2] : [at[0] + rnd(-.8, .8), at[1], at[2] + rnd(-.6, .6)];
       if (!await craneLift(S, crane, truck, T.load, tgt)) break;
       const e0 = dep / C; dep++; depositFx(S, tgt, sp.fx); ws.forEach(([w]) => { if (w.pose === 'reach') w.pose = 'hammer' });
       await S.anim(900, e => setE(lerp(e0, dep / C, e)), EZ.out); ws.forEach(([w]) => { if (w.pose === 'hammer') w.pose = 'reach' });
@@ -3484,7 +3512,7 @@ async function crewStage(S, todo, sp, go) {
     const loop = async ([w, s], i) => {
       await S.wait(i * 450);
       while (taken < C) {
-        taken++; const pl = placers.length ? placers[(taken - 1) % placers.length] : null;
+        taken++; const b = taken, pl = placers.length ? placers[(b - 1) % placers.length] : null;
         if (!await fetch(w, T.load, i)) break;
         if (pl) {
           // au pied de l'échafaudage : le bloc monte au treuil jusqu'au plancher de celui qui le pose
@@ -3497,8 +3525,11 @@ async function crewStage(S, todo, sp, go) {
           pw.pose = 'hammer'; await moveTo(S, m, tgt, 450, true); await step(tgt); await S.wait(350); pw.pose = 'reach';
         } else {
           // posé directement là où l'ouvrage avance
-          await toPost(w, s); const [x, z] = Array.isArray(s) ? s : [w.x, w.z], [fx, fz] = faceOf(s, x, z) || [w.x, w.z];
-          const tgt = sp.at ? [at[0] + rnd(-1.2, 1.2), at[1], at[2] + rnd(-.4, .4)] : [lerp(w.x, fx, .65), w.y + .35, lerp(w.z, fz, .65)];
+          const R = regionOf(S, todo, p0, (b - 1) / C, b / C, cur); let tgt;
+          if (R) { const [x, z] = standAt(S, R.box, [w.x, w.z], porters.filter(([q]) => q !== w).map(([q]) => [q.x, q.z]), R.objs); await go(S, w, x, z); tgt = boxPt(R.box, w.x, w.z, w.y + 1.2); cairnFace(w, tgt[0], tgt[2]) }
+          else { await toPost(w, s); const [x, z] = Array.isArray(s) ? s : [w.x, w.z], [fx, fz] = faceOf(s, x, z) || [w.x, w.z]; tgt = sp.at ? [at[0] + rnd(-1.2, 1.2), at[1], at[2] + rnd(-.4, .4)] : [lerp(w.x, fx, .65), w.y + .35, lerp(w.z, fz, .65)] }
+          // les pièces se posent dans l'ordre (sinon la pièce d'un autre apparaîtrait ici)
+          while (dep < b - 1) await S.wait(120);
           work(w, s); await moveTo(S, detach(S, w), tgt, 650, true); await step(tgt); await S.wait(500); w.pose = null;
         }
       }
@@ -3508,11 +3539,20 @@ async function crewStage(S, todo, sp, go) {
     if (dep < C) await S.anim(900, e => setE(lerp(dep / C, 1, e)), EZ.out);
   } else {
     // ── sans livraison (ou presque rien à poser cette fois) : chacun à son poste, on voit le geste et l'ouvrage avance avec lui
-    const posts = ws.map(([w, s], i) => S.wait(i * 350).then(async () => { if (carriers.some(c => c[0] === w)) await fetch(w, s.carry, i); await toPost(w, s); install(S, w); work(w, s) }));
+    const R = f1 > f0 ? regionOf(S, todo, p0, 0, 1, cur) : null;
+    if (R) { const taken = []; ws.forEach(([w, s], i) => { if (!Array.isArray(s) || s[5]) return; const bx = R.boxes.length > 1 ? R.boxes[i % R.boxes.length] : R.box, [x, z] = standAt(S, bx, Array.isArray(s) ? [s[0], s[1]] : [w.x, w.z], taken, R.objs), c = boxPt(bx, x, z, 0); taken.push([x, z]); ws[i] = [w, [x, z, s[2], c[0], c[2]]] }) }
+    const here = []; const posts = ws.map(([w, s], i) => S.wait(i * 350).then(async () => { if (carriers.some(c => c[0] === w)) await fetch(w, s.carry, i); await toPost(w, s); install(S, w); work(w, s); here.push(w) }));
+    // pour chaque huitième de l'animation : la pièce qui change à ce moment-là (l'effet naît dessus)
+    const win = R ? [...Array(8)].map((_, t) => { const r = R.boxes.length > 1 ? regionOf(S, todo, p0, t / 8, (t + 1) / 8, cur) : null; return r ? r.box : R.box }) : null;
     await Promise.race(posts); let tick = 0;
     await S.anim(sp.ms * Math.max(.3, Math.min(1, (f1 - f0) * 1.2 + .15)), e => {
       setE(e); ws.forEach(([w]) => { if (w.pose === 'dig') w.dp = (e * 9 + w.seed) % 1 });
-      if (e * 8 > tick) { tick++; const rw = ws[(Math.random() * ws.length) | 0][0]; depositFx(S, [rw.x + Math.sin(rw.tyaw) * .8, rw.y + .4, rw.z + Math.cos(rw.tyaw) * .8], sp.fx, at) }
+      // l'effet naît sous l'outil d'un ouvrier arrivé à son poste (jamais chez celui qui marche encore)
+      if (e * 8 > tick && here.length) {
+        const bx = win && win[Math.min(7, tick)]; tick++;
+        if (bx) { const c = bx.getCenter(new THREE.Vector3()), rw = here.reduce((a, w) => Math.hypot(w.x - c.x, w.z - c.z) < Math.hypot(a.x - c.x, a.z - c.z) ? w : a); depositFx(S, boxPt(bx, rw.x, rw.z, rw.y + .4), sp.fx, at) }
+        else { const rw = here[(Math.random() * here.length) | 0]; depositFx(S, [rw.x + Math.sin(rw.tyaw) * .8, rw.y + .4, rw.z + Math.cos(rw.tyaw) * .8], sp.fx, at) }
+      }
     }, EZ.io);
     await Promise.all(posts);
   }
