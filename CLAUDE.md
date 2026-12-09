@@ -56,6 +56,11 @@ du chantier : `LOOKS[kind].crew` via `crewLook`). Habitants et visiteurs ont l'a
 `World.buildGuides / updateGuides`) se postent sur le trottoir devant le chantier affiché et lèvent leur bâton quand on y travaille.
 Toute nouvelle construction : prévoir son entrée dans `LOOKS`.
 
+## Annexes du jardin
+Une construction finie peut recevoir une petite annexe (`ANNEX[id]`, ex. `en` : pavillon de l'édition anglaise du livre, 11 pièces).
+Les sous-objectifs marqués `ax: true` la font avancer (une pièce par case, apportée par un Compagnon) sans toucher à la construction
+principale (`siteProgress` les ignore). Activer : `task.site.annex = 'en'` + sous-objectifs `ax`. Test : `REAL=state.json node tests/annex.js <id tâche>`.
+
 ## Quartiers
 Rangée côté mer = quartier du travail, rangée d'en face = quartier des loisirs (`zoneOf(projet)`, réglable dans la fiche projet).
 Une nouvelle construction prend une parcelle libre de son quartier. Chaque quartier a ses totems et sa promenade, qui se garnit
