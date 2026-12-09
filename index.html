@@ -6638,7 +6638,7 @@ const ANNEX = {
     const base = new T3.Group(); base.add(AT(CY(1.55, 1.65, .3, stone, 28), 0, .15, 0)); base.add(AT(CY(1.35, 1.35, .02, STD(0xd8c8a6, { r: .7 }), 28), 0, .31, 0));
     const step = new T3.Group(); step.add(AT(BX(1.4, .16, .5, stone), 0, .08, 1.85)); [[0, 2.7], [.2, 3.5]].forEach(([x, z]) => step.add(AT(CY(.32, .34, .06, stone, 10), x, .03, z)));
     const roof = new T3.Group(); roof.position.y = 2.71; roof.add(AT(CY(1.45, 1.45, .16, stone, 28), 0, 0, 0)); const dm = MS(new T3.SphereGeometry(1.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), dome); dm.position.y = .08; roof.add(dm);
-    roof.add(AT(MS(new T3.TorusGeometry(1.36, .05, 6, 28), gold), 0, .1, 0)).rotation.x = Math.PI / 2; roof.add(AT(MS(new T3.SphereGeometry(.12, 10, 8), gold), 0, 1.5, 0)); roof.add(AT(CY(.03, .05, .35, gold, 6), 0, 1.3, 0));
+    const ring = AT(MS(new T3.TorusGeometry(1.36, .05, 6, 28), gold), 0, .1, 0); ring.rotation.x = Math.PI / 2; roof.add(ring); roof.add(AT(MS(new T3.SphereGeometry(.12, 10, 8), gold), 0, 1.5, 0)); roof.add(AT(CY(.03, .05, .35, gold, 6), 0, 1.3, 0));
     const lect = new T3.Group(); lect.position.set(0, .31, .25); lect.add(AT(CY(.2, .28, .95, marble, 12), 0, .47, 0)); lect.add(AT(BX(.75, .06, .55, gold), 0, .97, 0));
     const book = new T3.Group(); book.position.set(0, 1.31, .3); const bm = STD(0xffffff, { map: enCover(), r: .5, e: 0xffffff, ei: .22 }); bm.emissiveMap = enCover();
     book.add(AT(BX(.6, .84, .06, STD(0x1b1214, { r: .6 })), 0, .42, 0)); book.add(AT(MS(new T3.PlaneGeometry(.58, .82), bm, false, false), 0, .42, .032)); book.rotation.x = -.18;
