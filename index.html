@@ -3500,7 +3500,7 @@ async function crewStage(S, todo, sp, go) {
     const posts = ws.map(([w, s], i) => S.wait(i * 300).then(async () => { await toPost(w, s); w.pose = 'reach' }));
     let dep = 0;
     for (let i = 0; i < C; i++) {
-      const R = regionOf(S, todo, p0, dep / C, (dep + 1) / C, cur), tgt = R ? [(R.box.min.x + R.box.max.x) / 2, Math.max(.6, R.box.max.y), (R.box.min.z + R.box.max.z) / 2] : [at[0] + rnd(-.8, .8), at[1], at[2] + rnd(-.6, .6)];
+      const R = regionOf(S, todo, p0, dep / C, (dep + 1) / C, cur), vol = q => { const v = q.getSize(new T3.Vector3()); return v.x * v.y * v.z }, RB = R && (R.boxes?.length ? R.boxes.reduce((m, q) => vol(q) > vol(m) ? q : m) : R.box), tgt = R ? [(RB.min.x + RB.max.x) / 2, Math.max(.6, RB.max.y), (RB.min.z + RB.max.z) / 2] : [at[0] + rnd(-.8, .8), at[1], at[2] + rnd(-.6, .6)];
       if (!await craneLift(S, crane, truck, T.load, tgt)) break;
       const e0 = dep / C; dep++; depositFx(S, tgt, sp.fx); ws.forEach(([w]) => { if (w.pose === 'reach') w.pose = 'hammer' });
       await S.anim(900, e => setE(lerp(e0, dep / C, e)), EZ.out); ws.forEach(([w]) => { if (w.pose === 'hammer') w.pose = 'reach' });
@@ -4216,6 +4216,7 @@ const LOOKS = {
   horspiste: { crew: { vest: 0x1a1512, hat: 0xff8a1e }, folk: i => ({ vest: [0x1a1512, 0x2a2420, 0xff8a1e][i % 3], shirt: 0x1a1512, pants: 0x1d1a18, look: { headphones: true, acc: 0x141210, glow: 0xff8a1e, glasses: i % 3 === 1 } }) },
   radio: { folk: i => ({ look: { headphones: true, glow: 0xff3b3b } }) },
   studio: { folk: i => ({ look: { headphones: i % 2 === 0, glasses: i % 2 === 1 } }) },
+  trataka: { crew: { vest: 0x3a3ca0, hat: 0xf6efe0 }, folk: i => ({ vest: [0xf3efe6, 0x3a3ca0, 0x6a5ad0][i % 3], shirt: 0xf3efe6, pants: 0xf3efe6, look: { robe: [0xf3efe6, 0x3a3ca0, 0x6a5ad0][i % 3], hood: i % 3 === 1 } }) },
   jung: { crew: { vest: 0x2a3466, hat: 0xe8dcc0 }, folk: i => ({ vest: [0x6a4a32, 0x4a5a3a, 0x2a3466, 0x6a1f24][i % 4], shirt: 0xe8dcc0, pants: [0x3a3028, 0x2f3a4a][i % 2], look: { glasses: i % 2 === 0, book: [0x6a1f24, 0x2a3466, 0x3a5a3a][i % 3], beard: i % 3 === 1 ? 0xd8d4cc : 0, beret: i % 4 === 3 ? 0x2a2420 : 0 } }) },
   bookshop: { folk: i => ({ look: { glasses: i % 2 === 0, book: true } }) },
   academy: { folk: i => ({ look: { glasses: i % 2 === 0, book: 0x2a3466, beret: i % 3 === 1 ? 0x6a1f24 : 0 } }) },
@@ -4776,6 +4777,86 @@ defineKind('jung', { label: 'Librairie C. G. Jung', the: 'la librairie C. G. Jun
         return [...out, c.add(st)] } },
     PART.benches(19, 'Les bancs de lecture', [[-10, 12, Math.PI], [6.5, 12.6, Math.PI]]),
     PART.bunting(20, -4.4, 2.6, 6.45, -.15)] });
+
+// ── LOISIRS · Le sanctuaire de Trataka (Ajna, le troisième œil) : la rotonde indigo, la bougie, l'allée des 30 flammes.
+// Premier des sept sanctuaires : six socles attendent les pratiques des autres chakras.
+const TRK = { cx: 0, cz: -4.5, ind: 0x3a3ca0, deep: 0x25276e, vio: 0x6a5ad0 };
+const trkDone = S => { const t0 = findTask(S.task) || siteSources().find(x => x.id === S.task); return (t0?.subgoals || []).filter(s => s.done && !s.ax).length };
+const trkGlow = (size, rgb) => { const t = tex(128, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(.35, `rgba(${rgb},.45)`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(0, 0, w, h) });
+  const s = new T3.Sprite(Object.assign(new T3.SpriteMaterial({ map: t, transparent: true, depthWrite: false, blending: T3.AdditiveBlending }), { toneMapped: false })); s.scale.setScalar(size); return s };
+const trkFlameM = () => Object.assign(new T3.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: .95, blending: T3.AdditiveBlending, depthWrite: false }), { toneMapped: false });
+const trkMandala = (g, w, h) => { const c = w / 2; g.fillStyle = '#1c1d52'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b040'; g.lineWidth = 10;
+  [-1, 1].forEach(sd => { g.beginPath(); g.ellipse(c + sd * w * .3, c, w * .2, h * .12, sd * -.2, 0, 7); g.fillStyle = '#6a5ad0'; g.fill(); g.stroke() });
+  g.beginPath(); g.arc(c, c, w * .27, 0, 7); g.fillStyle = '#2a2c7a'; g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(c - w * .2, c - h * .1); g.lineTo(c + w * .2, c - h * .1); g.lineTo(c, c + h * .21); g.closePath(); g.lineWidth = 7; g.stroke();
+  g.fillStyle = '#f2cf73'; g.font = `700 ${w * .17 | 0}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ॐ', c, c - h * .01) };
+// les six socles des sanctuaires à venir, autour de celui du troisième œil (racine → couronne)
+const TRK_SOCLES = [[-9.5, 0, 0], [-9.5, -6.5, 1], [-4.5, -11.5, 2], [4.5, -11.5, 3], [9.5, -6.5, 4], [9.5, 0, 6]];
+defineKind('trataka', { label: 'Sanctuaire de Trataka', the: 'le sanctuaire de Trataka', sign: 'TRATAKA', signBg: '#1c1d52', zone: 'leisure', intro: ['Le terrain', 'Une parcelle attend son sanctuaire'],
+  visitors: () => [-1.6, 0, 1.6].map((x, i) => ({ path: [[4 + i, 17], [0, 13.6], [0, 2], [x, .7]], pose: 'kneel', face: [0, -4.5], delay: i * 5 })),
+  parts: [PART.stakes(1, 0, -4, 13, 11), PART.pit(2, 0, -4, 13, 11), PART.slab(3, 0, -4, 13, 11, 'sandstone', .15),
+    // les six socles : chacun attend le sanctuaire d'un autre chakra
+    { stage: 4, name: 'Les socles', n: 6, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [0, .3, -6], spread: 10, mode: 'pop',
+      spots: [[-9.5, 2.2, 'kneel', -9.5, 0], [9.5, 2.2, 'kneel', 9.5, 0], [-7.2, -6.5, 'kneel', -9.5, -6.5], [7.2, -6.5, 'kneel', 9.5, -6.5]],
+      make: c => TRK_SOCLES.map(([x, z, ci]) => { const g = c.grp(x, 0, z); g.add(AT(CY(1.55, 1.7, .4, c.M.stone, 8), 0, .2, 0)); g.add(AT(CY(1.05, 1.05, .03, STD(CHAKRA_C[ci], { r: .8 }), 24), 0, .415, 0)); const rg = MS(new T3.TorusGeometry(1.1, .05, 6, 32), c.M.gold); rg.rotation.x = Math.PI / 2; rg.position.y = .42; g.add(rg); return c.add(g) }) },
+    // la rotonde du troisième œil
+    { stage: 5, name: 'Le soubassement', n: 3, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'kneel', at: [0, .4, TRK.cz], spread: 4,
+      spots: [[-3.9, -2.4, 'kneel', 0, TRK.cz], [3.9, -2.4, 'kneel', 0, TRK.cz], [-3.9, -7, 'kneel', 0, TRK.cz], [3.9, -7, 'kneel', 0, TRK.cz]],
+      make: c => { const m = STD(0x8a86a8, { r: .8 }); return [c.add(AT(CY(3.2, 3.3, .45, m, 32), 0, .375, TRK.cz)), c.add(AT(BX(2.2, .3, .5, m), 0, .3, TRK.cz + 3.35)), c.add(AT(BX(2.2, .15, .45, m), 0, .225, TRK.cz + 3.8))] } },
+    PART.columns(6, 'Les colonnes', Array.from({ length: 8 }, (_, i) => { const a = (i + .5) / 8 * Math.PI * 2; return [Math.cos(a) * 2.6, TRK.cz + Math.sin(a) * 2.6, .6] }), 3.6, .2, STD(TRK.ind, { r: .5, m: .1 }),
+      { at: [0, 2.4, TRK.cz], load: 'stone', spots: [[0, .2, 'reach', 0, TRK.cz], [3.9, TRK.cz, 'reach', 0, TRK.cz], [-3.9, TRK.cz, 'reach', 0, TRK.cz], [0, -8.6, 'reach', 0, TRK.cz]] }),
+    { stage: 7, name: 'L\'entablement', n: 2, truck: { type: 'flatbed', x: 7, load: 'stone' }, crane: true, at: [0, 4.4, TRK.cz], spots: [[7.4, -3, 'reach', 0, TRK.cz], [-7.4, -3, 'reach', 0, TRK.cz]],
+      make: c => { const rg = MS(new T3.TorusGeometry(3.02, .08, 6, 40), c.M.gold); rg.rotation.x = Math.PI / 2; rg.position.set(0, 4.22, TRK.cz); return [c.add(AT(CY(3, 3, .4, STD(TRK.deep, { r: .6 }), 32), 0, 4.4, TRK.cz)), c.add(rg)] } },
+    // la coupole et les deux pétales d'Ajna
+    { stage: 8, name: 'La coupole', n: 3, truck: { type: 'flatbed', x: 7, load: 'panels' }, crane: true, at: [0, 6, TRK.cz], spots: [[7.4, -3, 'reach', 0, TRK.cz], [-7.4, -3, 'reach', 0, TRK.cz]],
+      make: c => { const dome = MS(new T3.SphereGeometry(2.7, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), STD(TRK.ind, { r: .35, m: .2, e: 0x1a1a60, ei: .25 })); dome.position.set(0, 4.6, TRK.cz);
+        const pm = STD(TRK.vio, { r: .35, m: .2, e: 0x3a2a90, ei: .35 }), pet = [-1, 1].map(sd => { const g = c.grp(sd * 2.75, 4.6, TRK.cz), p = MS(new T3.SphereGeometry(1, 20, 14), pm); p.scale.set(.28, 1.5, .8); p.position.set(sd * .3, 1.35, 0); g.rotation.z = -sd * .55; g.add(p); const rib = AT(CY(.03, .03, 2.7, c.M.gold, 5), sd * .3, 1.35, .26); g.add(rib); return g });
+        return [c.add(dome), ...pet.map(g => c.add(g))] } },
+    // le pinacle et le troisième œil : un globe indigo serti d'un anneau d'or, qui s'éclaire jour après jour
+    { stage: 9, name: 'Le pinacle', n: 2, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, mode: 'pop', at: [0, 8.4, TRK.cz], spots: [[7.4, -3, 'reach', 0, TRK.cz]],
+      make: c => { const sp = c.grp(0, 7.25, TRK.cz); sp.add(AT(CY(.45, .55, .2, c.M.gold, 16), 0, .1, 0)); sp.add(AT(MS(new T3.ConeGeometry(.3, 1.5, 16), c.M.gold), 0, .95, 0));
+        const g = c.grp(0, 8.95, TRK.cz), orb = MS(new T3.SphereGeometry(.42, 24, 16), Object.assign(new T3.MeshBasicMaterial({ color: 0x4a4ab8 }), { toneMapped: false }), false, false), halo = trkGlow(2.4, '140,130,255');
+        const ring = new T3.Group(); ring.add(MS(new T3.TorusGeometry(.66, .04, 8, 40), c.M.gold)); [-1, 1].forEach(sd => { const pin = AT(CY(.025, .025, .26, c.M.gold, 5), sd * .54, 0, 0); pin.rotation.z = Math.PI / 2; ring.add(pin) }); g.add(orb, halo, ring); halo.userData.gauge = true;
+        g.userData.onSync = S => { const r = Math.min(1, trkDone(S) / 30); orb.material.color.setHSL(.68, .55, .3 + .35 * r); halo.material.opacity = .15 + .75 * r; halo.scale.setScalar(1.6 + 2 * r) };
+        g.userData.onTick = t => { ring.rotation.y = t * .5; ring.rotation.x = Math.sin(t * .3) * .3 };
+        return [c.add(sp), c.add(g, true)] } },
+    { stage: 10, name: 'Le médaillon', n: 1, truck: { type: 'flatbed', x: 7, load: 'gold' }, crane: true, mode: 'pop', at: [0, 5.3, TRK.cz + 2.8], spots: [[2.6, 1, 'reach', 0, TRK.cz + 2.8]],
+      make: c => { const g = c.grp(0, 5.3, TRK.cz + 2.74), t = tex(512, 512, trkMandala), m = STD(0xffffff, { map: t, r: .4, e: 0xffffff, ei: .5 }); m.emissiveMap = t; g.rotation.x = -.18; g.add(MS(new T3.CircleGeometry(.7, 40), m)); g.add(MS(new T3.TorusGeometry(.72, .06, 8, 40), c.M.gold)); return [c.add(g)] } },
+    // l'autel, la bougie, la flamme
+    { stage: 11, name: 'L\'autel', n: 1, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'reach', at: [0, 1, TRK.cz], spots: [[0, .1, 'reach', 0, TRK.cz], [1.4, .4, 'reach', 0, TRK.cz]],
+      make: c => { const g = c.grp(0, .6, TRK.cz); BX(1, .7, 1, STD(0x6e6a8a, { r: .7 }), 0, .35, 0, g); BX(1.15, .1, 1.15, c.M.gold, 0, .75, 0, g); return [c.add(g)] } },
+    { stage: 12, name: 'La bougie', n: 1, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'reach', mode: 'pop', at: [0, 1.8, TRK.cz], spots: [[0, .1, 'reach', 0, TRK.cz]],
+      make: c => { const g = c.grp(0, 1.4, TRK.cz); g.add(AT(CY(.32, .26, .07, c.M.gold, 20), 0, .035, 0)); g.add(AT(CY(.19, .19, .9, STD(0xf6ecd6, { r: .6, e: 0x5a4020, ei: .12 }), 16), 0, .52, 0)); g.add(AT(CY(.01, .01, .08, c.M.dark, 4), 0, 1.01, 0)); return [c.add(g)] } },
+    { stage: 13, name: 'La flamme', n: 1, mode: 'pop', fx: 'gold', at: [0, 2.5, TRK.cz], spots: [[0, .1, 'reach', 0, TRK.cz]],
+      make: c => { const g = c.grp(0, 2.53, TRK.cz), fl = MS(new T3.SphereGeometry(.09, 10, 8), trkFlameM(), false, false), core = MS(new T3.SphereGeometry(.035, 8, 6), Object.assign(new T3.MeshBasicMaterial({ color: 0xfff6e0 }), { toneMapped: false }), false, false), halo = trkGlow(2.2, '255,190,90');
+        fl.scale.set(1, 2.4, 1); core.scale.set(1, 1.8, 1); core.position.y = -.03; g.add(fl, core, halo);
+        g.userData.onTick = t => { const f = 1 + Math.sin(t * 9) * .06 + Math.sin(t * 23) * .04; fl.scale.set(1 / f, 2.4 * f, 1 / f); fl.position.x = Math.sin(t * 3.1) * .006; halo.material.opacity = .75 + Math.sin(t * 7) * .1 };
+        return [c.add(g, true)] } },
+    { stage: 14, name: 'Les tapis de méditation', n: 3, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'kneel', mode: 'pop', at: [0, .2, .7], spots: [[-3.4, 1.4, 'kneel', -1.6, .7], [3.4, 1.4, 'kneel', 1.6, .7]],
+      make: c => [-1.6, 0, 1.6].map((x, i) => { const g = c.grp(x, .15, .7); BX(.9, .04, .9, STD([TRK.ind, 0x8240b8, TRK.ind][i], { r: .95 }), 0, .02, 0, g); g.add(AT(CY(.26, .28, .1, c.M.gold, 16), 0, .09, -.25)); return c.add(g) }) },
+    // l'allée : 30 lanternes, une flamme par jour de pratique, de la rue jusqu'au sanctuaire
+    PART.path(15, 'L\'allée', 0, 1.6, 12.2, 2.2, 'sandstone'),
+    { stage: 16, name: 'Les lanternes', n: 6, truck: { type: 'flatbed', x: 7, load: 'crates' }, pose: 'kneel', mode: 'pop', at: [0, .4, 7], spread: 3,
+      spots: [[-2.6, 10.5, 'kneel', -1.5, 10.5], [2.6, 8, 'kneel', 1.5, 8], [-2.6, 5, 'kneel', -1.5, 5], [2.6, 3, 'kneel', 1.5, 3]],
+      make: c => { const post = STD(0x8a86a8, { r: .8 }), fm = trkFlameM(), flames = [];
+        const groups = Array.from({ length: 6 }, (_, gi) => { const g = c.grp(0, 0, 0); for (let k = 0; k < 5; k++) { const i = gi * 5 + k, x = i % 2 ? 1.45 : -1.45, z = 12 - Math.floor(i / 2) * .68;
+          BX(.24, .5, .24, post, x, .25, z, g); BX(.34, .06, .34, c.M.gold, x, .53, z, g); const f = MS(new T3.SphereGeometry(.05, 8, 6), fm, false, false); f.scale.set(1, 2, 1); f.position.set(x, .64, z); const h = trkGlow(.55, '255,190,90'); h.position.set(x, .64, z); f.visible = h.visible = false; f.userData.gauge = h.userData.gauge = true; g.add(f, h); flames.push([f, h]) } return g });
+        groups[5].userData.onSync = S => { const n = trkDone(S); flames.forEach(([f, h], i) => { f.visible = h.visible = i < n }) };
+        groups[5].userData.onTick = t => flames.forEach(([f], i) => { if (f.visible) f.scale.y = 2 + Math.sin(t * 8 + i * 1.7) * .25 });
+        return groups.map((g, i) => c.add(g, i === 5)) } },
+    // le bassin miroir et ses lotus
+    { stage: 17, name: 'Le bassin', n: 3, truck: { type: 'tanker', x: 7, hose: [-5, 7, 1.6] }, pose: 'kneel', fx: 'water', at: [-5, .4, 7], spots: [[-5, 9.4, 'kneel', -5, 7], [-2.4, 7, 'kneel', -5, 7]],
+      make: c => { const rim = c.add(AT(CY(2, 2.1, .45, STD(0x8a86a8, { r: .8 }), 32), -5, .225, 7)), water = c.add(AT(CY(1.82, 1.82, .05, STD(0x2c3a7a, { r: .08, m: .2, e: 0x1a2260, ei: .3 }), 32), -5, .43, 7));
+        const lo = c.grp(-5, .47, 7); [[-.7, .3, 0xf3d6e6], [.6, -.5, 0xf6f0ff], [.4, .8, 0xc8b0f0]].forEach(([x, z, col]) => { BX(.55, .02, .55, STD(0x4a8a4a, { r: .8 }), x, 0, z, lo).rotation.y = x; for (let k = 0; k < 6; k++) { const p = MS(new T3.SphereGeometry(.12, 8, 6), STD(col, { r: .6 }), false, false); p.scale.set(.6, .5, 1.3); const a = k / 6 * Math.PI * 2; p.position.set(x + Math.cos(a) * .12, .08, z + Math.sin(a) * .12); p.rotation.y = -a; lo.add(p) } });
+        return [rim, water, c.add(lo)] } },
+    // le portail et l'enseigne
+    { stage: 18, name: 'Le portail', n: 3, truck: { type: 'flatbed', x: 7, load: 'stone' }, pose: 'hammer', at: [0, 2, 12.6], spots: [[-3.4, 11.6, 'hammer', -1.8, 12.6], [3.4, 11.6, 'hammer', 1.8, 12.6]],
+      make: c => { const m = STD(TRK.ind, { r: .6 }), out = [-1, 1].map(sd => c.add(AT(BX(.6, 3.8, .6, m), sd * 1.85, 1.9, 12.6))), g = c.grp(0, 0, 12.6); BX(4.9, .55, .7, m, 0, 4.07, 0, g); BX(5.3, .12, .8, c.M.gold, 0, 4.4, 0, g); BX(3, .5, .08, textPanel('TRATAKA', '#1c1d52', '#f2cf73', 1024, 170), 0, 4.07, .39, g); out.push(c.add(g)); return out } },
+    PART.counter(19, 'Le compteur', 5, 7, 'JOURS DE PRATIQUE', n => 'sur 30'),
+    // l'inauguration : guirlande de drapeaux de prière aux couleurs des sept chakras
+    { stage: 20, name: 'L\'inauguration', n: 1, mode: 'pop', at: [0, 3.4, 12.6],
+      make: c => { const g = c.grp(0, 0, 0); for (let i = 0; i < 14; i++) { const t = i / 13; g.add(AT(BX(.26, .34, .02, STD(CHAKRA_C[i % 7], { r: .7 })), lerp(-1.4, 1.4, t), 3.6 - Math.sin(t * Math.PI) * .35, 12.6)) } return [c.add(g)] } }]
+});
 
 /* ===== Le monde : une seule côte, une route, un ciel ; chaque chantier occupe sa parcelle ===== */
 // Abscisses des parcelles le long de la route (la première au centre, les suivantes de part et d'autre)
