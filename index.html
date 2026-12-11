@@ -2775,7 +2775,7 @@ KINDS.sanctuary = { label: 'Sanctuaire Spirit Gym', the: 'le sanctuaire', sign: 
   16: ['Les bannières', '« SPIRIT GYM » flotte de chaque côté du portail'], 17: ['Le feu sacré', 'Au cœur du temple, la flamme que chacun entretient en soi'], 18: ['Les maîtres', 'Cinq maîtres s\'assoient autour du feu, en méditation'],
   19: ['La lévitation', 'Les maîtres s\'élèvent : le corps suit l\'esprit'], 20: ['La conscience absolue', 'Un mandala de lumière s\'ouvre au-dessus du dôme, les sept chakras gravitent'] } };
 // La parcelle des trophées : deux monuments sur la même parcelle, chacun avance avec sa propre tâche (cent cases, une par vente)
-KINDS.trophyF = { label: 'Trophée des 100 élèves', the: 'le trophée', sign: '100 ÉLÈVES', signBg: '#17171b', signX: -14.4, signZ: 14.4, min: 20, scene: true, plot: true, jobs: () => TROPHY_JOBS.trophyF, act: Array.from({ length: 20 }, (_, i) => i + 1), skip: [], over: {
+KINDS.trophyF = { label: 'Trophée des 100 élèves', the: 'le trophée', sign: '100 ÉLÈVES', signBg: '#17171b', signX: -19.4, signZ: 14.4, min: 20, scene: true, plot: true, jobs: () => TROPHY_JOBS.trophyF, act: Array.from({ length: 20 }, (_, i) => i + 1), skip: [], over: {
   0: ['Le terrain', 'Au bout de l\'avenue, la parcelle des trophées attend tes cent premières ventes'], 1: ['Le tracé', 'Quatre piquets : ici s\'élèvera le trophée de la formation'],
   2: ['Les fondations', 'On creuse, la benne emporte la terre'], 3: ['Le mur des 100 élèves', 'Cent médaillons : chacun s\'allume à chaque vente'], 4: ['Le socle de marbre noir', 'Trois gradins de marbre noir, liserés d\'or'],
   5: ['La stèle de l\'objectif', 'L\'objectif est gravé… et voilé de velours rouge'], 6: ['Le tableau des ventes', 'Le compteur des ventes et du chiffre d\'affaires'], 7: ['Le pied d\'or', 'Le socle doré de l\'ordinateur géant'],
@@ -2784,7 +2784,7 @@ KINDS.trophyF = { label: 'Trophée des 100 élèves', the: 'le trophée', sign: 
   14: ['Les flambeaux', 'Deux flambeaux encadrent le trophée'], 15: ['Le tapis rouge', 'Tapis rouge et cordons dorés jusqu\'à l\'avenue'], 16: ['Les projecteurs', 'Deux projecteurs balaient le ciel'],
   17: ['L\'arche d\'entrée', '« OCCULT ACADEMY · 100 ÉLÈVES » au-dessus du tapis'], 18: ['Les invités', 'Tes premiers élèves arrivent'], 19: ['Les feux d\'artifice', 'Les mortiers sont en place, mèches prêtes'],
   20: ['Cent ventes !', 'Le voile tombe, le ciel s\'embrase : 19 500 €'] } };
-KINDS.trophyB = { label: 'Trophée des 100 livres', the: 'le trophée', sign: '100 LIVRES', signBg: '#6e1420', signX: 14.4, signZ: 14.4, min: 20, scene: true, jobs: () => TROPHY_JOBS.trophyB, act: Array.from({ length: 20 }, (_, i) => i + 1), skip: [], over: {
+KINDS.trophyB = { label: 'Trophée des 100 livres', the: 'le trophée', sign: '100 LIVRES', signBg: '#6e1420', signX: 19.4, signZ: 14.4, min: 20, scene: true, jobs: () => TROPHY_JOBS.trophyB, act: Array.from({ length: 20 }, (_, i) => i + 1), skip: [], over: {
   0: ['Le terrain', 'Au bout de l\'avenue, la parcelle des trophées attend tes cent premiers lecteurs'], 1: ['Le tracé', 'Quatre piquets : ici s\'élèvera le trophée du livre'],
   2: ['Les fondations', 'On creuse, la benne emporte la terre'], 3: ['Le socle de marbre blanc', 'Trois gradins de marbre blanc, liserés d\'or'], 4: ['La colonne des 100 livres', 'Un axe d\'or : à chaque livre vendu, un livre s\'empile'],
   5: ['La stèle de l\'objectif', 'L\'objectif est gravé… et voilé de velours rouge'], 6: ['Le tableau des ventes', 'Le compteur des livres vendus et du chiffre d\'affaires'], 7: ['Le lutrin d\'or', 'Un lutrin et le livre ouvert'],
@@ -2793,7 +2793,12 @@ KINDS.trophyB = { label: 'Trophée des 100 livres', the: 'le trophée', sign: '1
   14: ['Les flambeaux', 'Deux flambeaux encadrent le trophée'], 15: ['Le tapis rouge', 'Tapis rouge et cordons dorés jusqu\'à l\'avenue'], 16: ['Les projecteurs', 'Deux projecteurs balaient le ciel'],
   17: ['L\'arche d\'entrée', '« 100 LECTEURS » au-dessus du tapis'], 18: ['Les lecteurs', 'Tes premiers lecteurs arrivent, livre en main'], 19: ['Les feux d\'artifice', 'Les mortiers sont en place, mèches prêtes'],
   20: ['Cent livres !', 'Le voile tombe, le ciel s\'embrase : 655,54 € de droits d\'auteur'] } };
-const KIND_ORDER = ['trophyF', 'trophyB', 'dune', 'cairn', 'cinema', 'sanctuary', 'cabane', 'atelier', 'zen', 'chalet', 'empire', 'boutique', 'mas', 'eco', 'villa'];
+// le trophée de l'édition anglaise : la même parcelle, au milieu ; une case par exemplaire vendu (ebook ou papier)
+KINDS.trophyE = { ...KINDS.trophyB, label: 'Trophée des 100 livres (anglais)', sign: '100 BOOKS', signBg: '#1e2a4a', signX: -5.8, signZ: 14.4, jobs: () => TROPHY_JOBS.trophyE, over: { ...KINDS.trophyB.over,
+  0: ['Le terrain', 'Au milieu de la parcelle des trophées, une place attend tes cent premiers lecteurs anglophones'], 1: ['Le tracé', 'Quatre piquets : ici s\'élèvera le trophée de l\'édition anglaise'],
+  3: ['Le socle de marbre bleu nuit', 'Trois gradins de marbre bleu nuit, liserés d\'or'], 6: ['Le tableau des ventes', 'Le compteur des livres vendus en anglais'],
+  17: ['L\'arche d\'entrée', '« 100 READERS » au-dessus du tapis'], 20: ['Cent livres !', 'Le voile tombe, le ciel s\'embrase : cent lecteurs en anglais'] } };
+const KIND_ORDER = ['trophyF', 'trophyB', 'trophyE', 'dune', 'cairn', 'cinema', 'sanctuary', 'cabane', 'atelier', 'zen', 'chalet', 'empire', 'boutique', 'mas', 'eco', 'villa'];
 // Étapes réellement jouées pour une architecture (plain-pied : pas d'étage ; sans piscine : pas de bassin)
 function kindSkips(kind) { const K = KINDS[kind] || KINDS.villa, s = new Set(); if (K.low) [8, 9].forEach(k => s.add(k)); if (K.noPool) [13, 14, 15].forEach(k => s.add(k)); (K.skip || []).forEach(k => s.add(k)); return s }
 const activeStages = kind => { const sk = kindSkips(kind); return Array.from({ length: SITE_N }, (_, i) => i + 1).filter(k => !sk.has(k)) };
@@ -2905,7 +2910,7 @@ Object.assign(Site3D.prototype, {
     if (K === 'cairn') { this.buildCairn(); h.k.show = show; return }
     if (K === 'cinema') { this.buildCinema(); h.k.show = show; return }
     if (K === 'sanctuary') { this.buildSanctuary(); h.k.show = show; return }
-    if (K === 'trophyF' || K === 'trophyB') { this.buildTrophy(); h.k.show = show; return }
+    if (TROPHY[K]) { this.buildTrophy(); h.k.show = show; return }
     if (TPL[K]) { this.buildTemplate(); h.k.show = show; return }
     if (K === 'empire') {
       // façade blanche à liserés dorés, toit noir, baies teintées, mosaïque or
@@ -3018,7 +3023,7 @@ Object.assign(Site3D.prototype, {
     if (this.kind === 'cairn') return this.cairnSync();
     if (this.kind === 'cinema') return this.cinemaSync();
     if (this.kind === 'sanctuary') return this.sanctuarySync();
-    if (this.kind === 'trophyF' || this.kind === 'trophyB') return this.trophySync();
+    if (TROPHY[this.kind]) return this.trophySync();
     if (TPL[this.kind]) return this.templateSync();
     if (this.kind === 'empire') { k.base.visible = this.prog(10) >= 1; const p = this.prog(19), e = EZ.out(clamp01(p * 1.4)); k.heart.visible = p > 0; k.heart.scale.setScalar(Math.max(.01, e) * 1.3); k.flames.forEach(f => f.visible = p >= .55); k.chart.visible = this.prog(18) > 0; k.chart.scale.set(1, Math.max(.01, this.prog(18)), 1);
       k.plate.visible = this.prog(11) >= 1; k.ticker.visible = p > 0; k.pad.visible = this.prog(18) >= .3; k.rope.visible = this.prog(19) >= .5; k.float.visible = this.items[15][0].p >= .95;
@@ -3040,7 +3045,7 @@ Object.assign(Site3D.prototype, {
     if (this.kind === 'cairn') return this.tickCairn(dt);
     if (this.kind === 'cinema') return this.tickCinema(dt);
     if (this.kind === 'sanctuary') return this.tickSanctuary(dt);
-    if (this.kind === 'trophyF' || this.kind === 'trophyB') return this.tickTrophy(dt);
+    if (TROPHY[this.kind]) return this.tickTrophy(dt);
     if (TPL[this.kind]) return this.tickTemplate(dt);
     const k = this.h.k; if (k && k.rotor && k.wind.visible) k.rotor.rotation.z += dt * 2.2;
     // les flammes dansent, le cœur bat doucement
@@ -3939,9 +3944,13 @@ SANC_JOBS[20] = { async work(S, todo) {
 /* ----- La parcelle des trophées : au bout de l'avenue, deux monuments côte à côte, un pour les 100 ventes de la formation, un pour les 100 livres ----- */
 // chaque case cochée = une vente : un médaillon s'allume sur le mur des élèves, ou un livre s'empile sur la colonne ; le voile de l'objectif glisse d'autant
 const TROPHY = {
-  trophyF: { side: -1, cx: -8.5, money: 195, goal: '19 500 €', unit: 'VENTES', marble: 0x17171b, arch: 'OCCULT ACADEMY · 100 ÉLÈVES', archBg: '#141418',
+  trophyF: { side: -1, cx: -13, money: 195, goal: '19 500 €', unit: 'VENTES', marble: 0x17171b, arch: 'OCCULT ACADEMY · 100 ÉLÈVES', archBg: '#141418',
     stg: { stake: 1, pit: 2, wall: 3, tiers: 4, stele: 5, board: 6, ped: 7, deck: 8, keys: 9, lid: 10, video: 11, chak: 12, snake: 13, torch: 14, carpet: 15, spot: 16, arch: 17, guests: 18, mortar: 19, fin: 20 } },
-  trophyB: { side: 1, cx: 8.5, money: 6.53, total: n => n <= 2 ? n * 7.8 : 15.6 + (n - 2) * 6.53, goal: '655,54 €', unit: 'LIVRES VENDUS', marble: 0xf1ede4, arch: '100 LECTEURS · LE LIVRE', archBg: '#6e1420',
+  trophyB: { side: 1, cx: 13, money: 6.53, total: n => n <= 2 ? n * 7.8 : 15.6 + (n - 2) * 6.53, goal: '655,54 €', unit: 'LIVRES VENDUS', marble: 0xf1ede4, arch: '100 LECTEURS · LE LIVRE', archBg: '#6e1420',
+    stg: { stake: 1, pit: 2, tiers: 3, rod: 4, stele: 5, board: 6, lect: 7, lotus: 8, snake: 9, chak: 10, cover: 11, sphere: 12, stars: 13, torch: 14, carpet: 15, spot: 16, arch: 17, guests: 18, mortar: 19, fin: 20 } },
+  // l'édition anglaise, au milieu : la même colonne de livres, couverture anglaise ; la sphère passe devant (les deux allées de service longent ses côtés)
+  trophyE: { side: 1, cx: 0, money: 0, goal: '100 READERS', goalFont: 68, goalTop: 'GOAL · 100 COPIES', unit: 'BOOKS SOLD', sub: 'ENGLISH EDITION', marble: 0x1e2a4a, arch: '100 READERS · ENGLISH EDITION', archBg: '#1e2a4a', cover: 'en',
+    sph: [-3.9, 6.6], books: [0x1e2a4a, 0x6e1420, 0xf1ede4], home: [[-4.6, 12], [4.4, 12.2], [-5.4, 12.6], [5.2, 12.8]],
     stg: { stake: 1, pit: 2, tiers: 3, rod: 4, stele: 5, board: 6, lect: 7, lotus: 8, snake: 9, chak: 10, cover: 11, sphere: 12, stars: 13, torch: 14, carpet: 15, spot: 16, arch: 17, guests: 18, mortar: 19, fin: 20 } }
 };
 const TRO_Z = -2, ALL20 = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -3972,7 +3981,7 @@ Object.assign(Site3D.prototype, {
     k.tiers = [[8.6, 0], [7, .6], [5.6, 1.2]].map(([w, y]) => { const g = grp(cx, y, cz); BX(w, .6, w, marble, 0, .3, 0, g); BX(w + .06, .07, w + .06, gold, 0, .6, 0, g); return g });
     // la stèle de l'objectif, voilée de velours rouge ; le voile glisse à chaque vente
     k.stele = grp(cx + sd * 4.6, 0, cz + 6.6); BX(4, .3, 1, marble, 0, .15, 0, k.stele); BX(3.6, 1.7, .35, marble, 0, 1.15, 0, k.stele); BX(3.7, .08, .42, gold, 0, 2.02, 0, k.stele);
-    const pt = tex(512, 220, (g, w, h) => { g.fillStyle = '#121216'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b040'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#e8c56a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 28px Georgia,serif'; g.fillText('OBJECTIF · 100 ' + C.unit, w / 2, 50); g.font = '700 96px Georgia,serif'; g.fillText(C.goal, w / 2, 142) });
+    const pt = tex(512, 220, (g, w, h) => { g.fillStyle = '#121216'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b040'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#e8c56a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 28px Georgia,serif'; g.fillText(C.goalTop || 'OBJECTIF · 100 ' + C.unit, w / 2, 50); g.font = `700 ${C.goalFont || 96}px Georgia,serif`; g.fillText(C.goal, w / 2, 142) });
     const pm = STD(0xffffff, { map: pt, r: .4, e: 0xffffff, ei: .15 }); pm.emissiveMap = pt; BX(3.3, 1.42, .05, pm, 0, 1.15, .2, k.stele);
     k.cloth = new T3.Group(); k.cloth.position.set(1.72, 1.15, .27); k.stele.add(k.cloth); BX(3.44, 1.52, .06, STD(0x8e0f22, { r: .95 }), -1.72, 0, 0, k.cloth);
     k.edge = BX(.07, 1.6, .1, gold, 0, 1.15, .29, k.stele); k.cloth.userData.gauge = k.edge.userData.gauge = true; // jauges : elles bougent à chaque case, ce ne sont pas des pièces posées
@@ -4004,7 +4013,7 @@ Object.assign(Site3D.prototype, {
     } else {
       // la colonne des 100 livres : un axe d'or, un livre par vente
       k.rod = grp(cx, 1.8, cz - .6); k.rod.add(AT(CY(.07, .07, 14.4, gold, 8), 0, 7.2, 0)); k.rod.add(AT(MS(new T3.SphereGeometry(.3, 14, 10), STD(0xfff4d0, { e: 0xffd890, ei: .9 })), 0, 14.5, 0));
-      const bms = [STD(0x1b1416, { r: .55 }), STD(0x6e1420, { r: .55 }), STD(0x2a1a10, { r: .55 })], pg = STD(0xf3ead2, { r: .8 });
+      const bms = (C.books || [0x1b1416, 0x6e1420, 0x2a1a10]).map(c => STD(c, { r: .55 })), pg = STD(0xf3ead2, { r: .8 });
       k.books = Array.from({ length: 100 }, (_, i) => { const b = new T3.Group(); b.position.set(cx + Math.sin(i * 1.7) * .08, 1.8 + .07 + i * .14, cz - .6 + Math.cos(i * 1.3) * .08); b.rotation.y = i * .31; BX(.95, .12, 1.32, bms[i % 3], 0, 0, 0, b); BX(.9, .1, .04, pg, 0, 0, .66, b); BX(.95, .02, 1.32, gold, 0, .055, 0, b).scale.set(1, 1, 1); b.visible = false; sc.add(b); return b });
       // le lutrin d'or et le livre ouvert
       k.lect = grp(cx + sd * 2.1, 1.8, cz + 2.2); k.lect.add(AT(CY(.07, .1, 1.1, gold, 8), 0, .55, 0)); const top = AT(BX(1.3, .05, .9, gold), 0, 1.15, 0); top.rotation.x = -.45; k.lect.add(top);
@@ -4018,9 +4027,9 @@ Object.assign(Site3D.prototype, {
       k.orbs = CHAKRA_C.map((c, i) => { const a = i * .9 + .6, g = grp(cx + Math.cos(a) * 1.7, 2.6 + i * 1.75, cz - .6 + Math.sin(a) * 1.7); g.add(MS(new T3.SphereGeometry(.3, 16, 12), STD(c, { e: c, ei: 1.1, r: .3 }), false, false)); return g });
       // le livre géant, debout, couverture face à l'avenue
       k.cover = grp(cx + sd * 1.9, 1.8, cz - 1.9); k.cover.rotation.y = -sd * .3; BX(2.6, 3.7, .45, STD(0x1b1416, { r: .5 }), 0, 1.85, 0, k.cover); BX(2.5, 3.6, .4, STD(0xf3ead2, { r: .8 }), .06, 1.85, -.02, k.cover);
-      const cm = STD(0xffffff, { map: coverTex(), r: .5, e: 0xffffff, ei: .1 }); cm.emissiveMap = coverTex(); k.cover.add(AT(MS(new T3.PlaneGeometry(2.5, 3.6), cm), 0, 1.85, .231));
+      const ct = C.cover === 'en' ? enCover() : coverTex(), cm = STD(0xffffff, { map: ct, r: .5, e: 0xffffff, ei: .1 }); cm.emissiveMap = ct; k.cover.add(AT(MS(new T3.PlaneGeometry(2.5, 3.6), cm), 0, 1.85, .231));
       // la sphère céleste (anneaux d'or) sur son piédestal
-      k.sphere = grp(cx - sd * 5.8, 0, cz - 7.4); k.sphere.add(AT(CY(.5, .65, 1.2, marble, 16), 0, .6, 0)); k.rings = new T3.Group(); k.rings.position.y = 2.6; k.sphere.add(k.rings);
+      k.sphere = grp(cx + (C.sph ? C.sph[0] : -sd * 5.8), 0, cz + (C.sph ? C.sph[1] : -7.4)); k.sphere.add(AT(CY(.5, .65, 1.2, marble, 16), 0, .6, 0)); k.rings = new T3.Group(); k.rings.position.y = 2.6; k.sphere.add(k.rings);
       [[0, 0], [Math.PI / 2, 0], [Math.PI / 2, Math.PI / 2]].forEach(([rx, ry]) => { const r = MS(new T3.TorusGeometry(1.25, .05, 8, 40), gold); r.rotation.set(rx, ry, 0); k.rings.add(r) }); k.rings.add(MS(new T3.SphereGeometry(.35, 16, 12), STD(0xffe6a0, { e: 0xffc060, ei: 1 })));
       // une poussière d'étoiles dorées qui tourne autour de la pile
       k.stars = grp(cx, 0, cz - .6); const sm = STD(0xffe6a0, { e: 0xffd070, ei: 1.3 }), sg = new T3.OctahedronGeometry(.12, 0);
@@ -4039,7 +4048,7 @@ Object.assign(Site3D.prototype, {
     k.mortars = [-2.6, -1.3, 0, 1.3, 2.6].map(x => { const g = grp(cx + x, 0, cz - 5.1); g.add(AT(CY(.16, .18, .7, black, 10), 0, .35, 0)); g.add(AT(CY(.17, .17, .05, gold, 10), 0, .7, 0)); return g });
     // les invités (les premiers élèves, les premiers lecteurs), puis l'équipe
     k.guests = [[-2.4, 8.2], [2.4, 8.4], [-2.4, 10.2], [2.4, 10.4]].map(([x, z], i) => { const w = makeWorker({ civil: true, vest: [0x1d1e24, 0xb3122a, 0xe0a52a, 0xf3ead8][i], shirt: [0x1d1e24, 0xb3122a, 0xe0a52a, 0xf3ead8][i] }); w.x = cx + x; w.z = cz + z; w.tyaw = w.yaw = Math.atan2(-x, -2); if (!F) w.setCarry(CARGO.books()); w.g.visible = false; sc.add(w.g); return w });
-    k.home = [[15.6, 11.2], [16.4, 12.2], [14.8, 12.4], [16.6, 10.4]].map(([x, z]) => [x * sd, z]);
+    k.home = C.home || [[17.6, 11.2], [18.4, 12.2], [16.8, 12.4], [18.6, 10.4]].map(([x, z]) => [x * sd, z]);
     k.crew = k.home.map(([x, z]) => { const w = makeWorker({ vest: 0xd9b24a, hat: 0xf6efe0 , ...crewLook(this.kind) }); w.x = x; w.z = z; w.tyaw = w.yaw = Math.PI; w.g.visible = false; sc.add(w.g); return w });
     k.noBake = [k.snk.g, ...k.orbs, k.board, k.cloth, k.edge, ...(k.meds ? [k.wall] : []), ...(k.books || []), ...(k.stars ? [k.stars] : []), ...(k.rings ? [k.sphere] : []), ...k.torches, ...k.spots, ...k.crew.map(w => w.g), ...k.guests.map(w => w.g), ...(k.lid ? [k.lid] : [])];
     k.busy = false; k.ft = 0;
@@ -4049,7 +4058,7 @@ Object.assign(Site3D.prototype, {
     c.fillStyle = '#0d0d10'; c.fillRect(0, 0, W, H); c.strokeStyle = '#e0b040'; c.lineWidth = 6; c.strokeRect(6, 6, W - 12, H - 12);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#e8c56a'; c.font = '600 28px Georgia,serif'; c.fillText(C.unit, W / 2, 40);
     c.font = '700 112px Georgia,serif'; c.fillStyle = '#fff3c8'; c.fillText(String(n), W / 2, 128);
-    c.font = '700 46px Georgia,serif'; c.fillStyle = '#f2cf73'; c.fillText(fmtEur(C.total ? C.total(n) : n * C.money), W / 2, 210); k.cvT.needsUpdate = true;
+    c.font = `700 ${C.sub ? 34 : 46}px Georgia,serif`; c.fillStyle = '#f2cf73'; c.fillText(C.sub || fmtEur(C.total ? C.total(n) : n * C.money), W / 2, 210); k.cvT.needsUpdate = true;
   },
   trophySync() {
     const k = this.h.k, C = TROPHY[this.kind], G = C.stg, P = i => this.prog(i);
@@ -4137,7 +4146,8 @@ const troSpecs = kind => {
       [G.snake]: { truck: { type: 'pickup', x: cx, load: 'books' }, spots: [top(-2.3, 1.6, 'reach', 0, -.6)], ms: 9000, fx: 'gold', at: [cx, 8, cz - .6], focus: [cx, 7, cz, 52] },
       [G.chak]: { truck: { type: 'pickup', x: cx, load: 'books' }, spots: [top(-2.3, 1.6, 'reach', 0, -.6)], ms: 8000, fx: 'gold', at: [cx, 7, cz - .6], focus: [cx, 7, cz, 52] },
       [G.cover]: { truck: { type: 'flatbed', x: cx, load: 'books' }, spots: [top(sd * .9, 1.4, 'reach', sd * 1.9, -1.9), top(sd * 2.4, .6, 'reach', sd * 1.9, -1.9)], ms: 9000, fx: 'gold', at: [cx + sd * 1.9, 4, cz - 1.9] },
-      [G.sphere]: { truck: { type: 'pickup', x: cx, load: 'books' }, spots: [A(-sd * 5.8, -5.8, 'reach', -sd * 5.8, -7.4)], ms: 8000, fx: 'gold', at: [cx - sd * 5.8, 2.6, cz - 7.4] },
+      [G.sphere]: C.sph ? { truck: { type: 'pickup', x: cx, load: 'books' }, spots: [A(C.sph[0] - 1.5, C.sph[1] + 1.2, 'reach', C.sph[0], C.sph[1])], ms: 8000, fx: 'gold', at: [cx + C.sph[0], 2.6, cz + C.sph[1]] }
+        : { truck: { type: 'pickup', x: cx, load: 'books' }, spots: [A(-sd * 5.8, -5.8, 'reach', -sd * 5.8, -7.4)], ms: 8000, fx: 'gold', at: [cx - sd * 5.8, 2.6, cz - 7.4] },
       [G.stars]: { truck: { type: 'pickup', x: cx, load: 'books' }, spots: [top(-2.3, 1.6, 'reach', 0, -.6)], ms: 8000, fx: 'gold', at: [cx, 9, cz - .6], focus: [cx, 8, cz, 56] }
     });
     // à partir de la colonne, chaque étape a son porteur de livres sur l'échafaudage de la pile
@@ -4146,7 +4156,7 @@ const troSpecs = kind => {
   return sp;
 };
 const TROPHY_JOBS = {};
-['trophyF', 'trophyB'].forEach(kind => {
+['trophyF', 'trophyB', 'trophyE'].forEach(kind => {
   const J = TROPHY_JOBS[kind] = {}, sp = troSpecs(kind), G = TROPHY[kind].stg; Object.values(sp).forEach(q => { if (q.truck?.load) q.n = q.n || 5 }); specLoads(Object.keys(sp).map(Number).sort((a, b) => a - b).map(k => sp[k]));
   Object.entries(sp).forEach(([st, q]) => { J[st] = { work: (S, todo) => crewStage(S, todo, q, trophyGo) } });
   // l'inauguration : l'équipe se retire, les invités applaudissent, les feux d'artifice éclatent au-dessus du trophée, le voile tombe
@@ -4231,8 +4241,7 @@ const folkLook = (kind, i) => { const F = (LOOKS[kind] || {}).folk; if (F) retur
 const VISITORS = {
   cinema: () => [0, 1, 2, 3].map(i => ({ path: [[-3 + i * 2, 17], [(i % 2 ? 1 : -1) * .7, 12], [(i % 2 ? 1 : -1) * .5, 7.6], [(i % 2 ? 1 : -1) * .35, 6.4]], enter: true, delay: i * 4 })),
   sanctuary: () => [0, 1, 2].map(i => ({ path: [[5 + i, 17], [0, 13.6], [0, 7.4], [0, 6.2, .3], [(i - 1) * 1.6, 3, .6]], pose: 'kneel', face: [0, -3], delay: i * 6 })),
-  trophyF: () => [0, 1].map(i => ({ path: [[-9.5 + i * 2, 17], [-8.5 + (i ? .5 : -.5), 13.6], [-8.5 + (i ? 1.6 : -1.6), 7.5]], pose: 'reach', face: [-8.5, -2], delay: i * 5 })),
-  trophyB: () => [0, 1].map(i => ({ path: [[7.5 + i * 2, 17], [8.5 + (i ? .5 : -.5), 13.6], [8.5 + (i ? 1.6 : -1.6), 7.5]], pose: 'reach', face: [8.5, -2], delay: i * 5 + 2 }))
+  ...Object.fromEntries(['trophyF', 'trophyB', 'trophyE'].map((kd, j) => [kd, () => { const x = TROPHY[kd].cx; return [0, 1].map(i => ({ path: [[x - 1 + i * 2, 17], [x + (i ? .5 : -.5), 13.6], [x + (i ? 1.6 : -1.6), 7.5]], pose: 'reach', face: [x, -2], delay: i * 5 + j * 2 })) }]))
 };
 Object.assign(Site3D.prototype, {
   spawnVisitors() {
@@ -4872,6 +4881,8 @@ SLOTS.push({ x: 3 * STEP + 8, r: 0, z: 0, special: true, kind: 'trophyF' }, { x:
 // les terrains d'agrandissement : réservés au bout de chaque quartier, ils s'ouvrent à la vente quand le quartier se remplit
 [4 * STEP + 16, -(4 * STEP + 16), 5 * STEP + 16, -(5 * STEP + 16)].forEach(x => SLOTS.push({ x, r: 0, z: 0, ext: true }));
 [3 * STEP, -3 * STEP, 4 * STEP, -4 * STEP].forEach(x => SLOTS.push({ x, r: 1, z: ROW_B, ext: true }));
+// le troisième trophée (l'édition anglaise), au milieu de la parcelle des trophées — ajouté en dernier pour ne pas décaler les numéros de parcelles
+SLOTS.push({ x: 3 * STEP + 8, r: 0, z: 0, special: true, kind: 'trophyE' });
 let OPEN_EXT = new Set();
 // les parcelles d'un quartier, du centre vers les bouts (les parcelles d'origine d'abord)
 const zoneSlots = row => SLOTS.map((S, i) => [S, i]).filter(([S]) => !S.special && S.r === row).sort(([a], [b]) => (a.ext ? 1 : 0) - (b.ext ? 1 : 0) || Math.abs(a.x) - Math.abs(b.x)).map(([, i]) => i);
